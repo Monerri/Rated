@@ -80,6 +80,11 @@ export function GuaranteeFields({
                   ))}
                 </select>
               </div>
+              {g.unit === "months" && Number(g.length) >= 12 && Number(g.length) % 12 === 0 && (
+                <p className="text-sm text-muted">
+                  We&apos;ll show this as {Number(g.length) / 12} year{Number(g.length) === 12 ? "" : "s"}.
+                </p>
+              )}
               {errors[`guarantee${i}Length`] && (
                 <p id={`${id}-len-${i}-error`} className="text-sm font-semibold">
                   {errors[`guarantee${i}Length`]}

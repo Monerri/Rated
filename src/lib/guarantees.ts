@@ -16,12 +16,12 @@ export const guaranteeUnits: { value: GuaranteeUnit; label: string }[] = [
 ];
 /**
  * Longest term accepted for each unit, so each term uses the tidiest unit:
- * up to 30 days, 51 weeks or 11 months; anything longer is entered in a
- * bigger unit ("1 year", not "12 months" or "52 weeks").
+ * up to 30 days or 51 weeks. Months can go up to 50 years' worth, and a
+ * whole number of years in months is saved as years ("12 months" becomes
+ * "1 year"), while "18 months" stays as it is.
  */
-export const maxTerm: Record<GuaranteeUnit, number> = { years: 50, months: 11, weeks: 51, days: 30 };
+export const maxTerm: Record<GuaranteeUnit, number> = { years: 50, months: 600, weeks: 51, days: 30 };
 const TOO_LONG: Partial<Record<GuaranteeUnit, string>> = {
-  months: "For 12 months or more, please choose Years, for example 1 year.",
   weeks: "For 52 weeks or more, please choose Years, for example 1 year.",
   days: "For more than 30 days, please choose Weeks or Months.",
 };
@@ -36,7 +36,12 @@ export interface GuaranteeDraft {
 
 export const blankGuarantee = (): GuaranteeDraft => ({ length: "", unit: "years", description: "" });
 
-/** "4 weeks", "12 months", "1 year". */
+/** A whole number of years given in months is saved as years: 12 months is 1 year, 18 months stays 18 months. */
+export function tidyTerm(length: number, unit: GuaranteeUnit): { length: number; unit: GuaranteeUnit } {
+  return unit === "months" && length % 12 === 0 ? { length: length / 12, unit: "years" } : { length, unit };
+}
+
+/** "4 weeks", "18 months", "1 year". */
 export function formatTerm(g: Pick<Guarantee, "length" | "unit">): string {
   const singular = g.unit.slice(0, -1);
   return `${g.length} ${g.length === 1 ? singular : g.unit}`;
@@ -45,7 +50,7 @@ export function formatTerm(g: Pick<Guarantee, "length" | "unit">): string {
 const DAYS: Record<GuaranteeUnit, number> = { years: 365.25, months: 30.44, weeks: 7, days: 1 };
 const inDays = (g: Guarantee) => g.length * DAYS[g.unit];
 
-/** One short line for a card: "10 years", or "4 weeks to 12 months" when there are several. */
+/** One short line for a card: "10 years", or "4 weeks to 18 months" when there are several. */
 export function guaranteeSummary(gs: Guarantee[]): string {
   if (gs.length === 0) return "No written guarantee";
   const sorted = [...gs].sort((a, b) => inDays(a) - inDays(b));
@@ -79,7 +84,7 @@ export function parseGuarantees(
         length > maxTerm[unit] && TOO_LONG[unit] ? TOO_LONG[unit] : `Enter a whole number of ${unit} from 1 to ${maxTerm[unit]}.`;
     if (!description) errors[`guarantee${i}Description`] = "Say what work this guarantee covers.";
     else if (description.length > maxGuaranteeDescription) errors[`guarantee${i}Description`] = `Please keep this to ${maxGuaranteeDescription} characters or fewer.`;
-    if (!errors[`guarantee${i}Length`] && !errors[`guarantee${i}Description`]) guarantees.push({ length, unit, description });
+    if (!errors[`guarantee${i}Length`] && !errors[`guarantee${i}Description`]) guarantees.push({ ...tidyTerm(length, unit), description });
   });
   return Object.keys(errors).length ? { ok: false, errors } : { ok: true, guarantees };
 }

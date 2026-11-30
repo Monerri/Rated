@@ -18,6 +18,13 @@ test("the card summary is one term, or the shortest to the longest", () => {
     ]),
     "4 weeks to 1 year",
   );
+  assert.equal(
+    guaranteeSummary([
+      { length: 18, unit: "months", description: "Repairs" },
+      { length: 4, unit: "weeks", description: "Unblocking" },
+    ]),
+    "4 weeks to 18 months",
+  );
 });
 
 test("up to three are accepted, and every one opened must be complete", () => {
@@ -39,9 +46,15 @@ test("up to three are accepted, and every one opened must be complete", () => {
 
   const tooLong = parseGuarantees([{ length: "51", unit: "years", description: "x" }], false);
   assert.ok(!tooLong.ok);
-  assert.ok(parseGuarantees([{ length: "11", unit: "months", description: "x" }], false).ok);
-  const twelveMonths = parseGuarantees([{ length: "12", unit: "months", description: "x" }], false);
-  assert.ok(!twelveMonths.ok && /choose Years/.test(twelveMonths.errors.guarantee0Length));
+  // Months: any length, with whole years saved as years.
+  const months = (n: string) => {
+    const r = parseGuarantees([{ length: n, unit: "months", description: "x" }], false);
+    return r.ok ? `${r.guarantees[0].length} ${r.guarantees[0].unit}` : "error";
+  };
+  assert.equal(months("6"), "6 months");
+  assert.equal(months("12"), "1 years");
+  assert.equal(months("18"), "18 months");
+  assert.equal(months("24"), "2 years");
   assert.ok(parseGuarantees([{ length: "51", unit: "weeks", description: "x" }], false).ok);
   const weeks = parseGuarantees([{ length: "52", unit: "weeks", description: "x" }], false);
   assert.ok(!weeks.ok && /choose Years/.test(weeks.errors.guarantee0Length));

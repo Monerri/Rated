@@ -14,8 +14,11 @@ export const guaranteeUnits: { value: GuaranteeUnit; label: string }[] = [
   { value: "weeks", label: "Weeks" },
   { value: "days", label: "Days" },
 ];
-/** Longest term accepted for each unit (50 years in any unit). */
-const MAX: Record<GuaranteeUnit, number> = { years: 50, months: 600, weeks: 2600, days: 18250 };
+/**
+ * Longest term accepted for each unit. Months stop at 11, so 12 months or
+ * more is entered in years, which keeps terms tidy ("1 year", not "12 months").
+ */
+const MAX: Record<GuaranteeUnit, number> = { years: 50, months: 11, weeks: 2600, days: 18250 };
 export const maxGuaranteeDescription = 300;
 
 /** What a form holds for one guarantee, before checking. */
@@ -65,7 +68,11 @@ export function parseGuarantees(
     const lengthText = String(raw?.length ?? "").trim();
     const length = /^\d{1,5}$/.test(lengthText) ? Number(lengthText) : NaN;
     const description = String(raw?.description ?? "").trim().replace(/\s+/g, " ");
-    if (!(length >= 1 && length <= MAX[unit])) errors[`guarantee${i}Length`] = `Enter a whole number of ${unit} from 1 to ${MAX[unit]}.`;
+    if (!(length >= 1 && length <= MAX[unit]))
+      errors[`guarantee${i}Length`] =
+        unit === "months" && length > MAX.months
+          ? "For 12 months or more, please choose Years, for example 1 year."
+          : `Enter a whole number of ${unit} from 1 to ${MAX[unit]}.`;
     if (!description) errors[`guarantee${i}Description`] = "Say what work this guarantee covers.";
     else if (description.length > maxGuaranteeDescription) errors[`guarantee${i}Description`] = `Please keep this to ${maxGuaranteeDescription} characters or fewer.`;
     if (!errors[`guarantee${i}Length`] && !errors[`guarantee${i}Description`]) guarantees.push({ length, unit, description });

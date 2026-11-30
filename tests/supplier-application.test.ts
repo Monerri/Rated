@@ -84,7 +84,7 @@ test("several guarantees, each with a term and what it covers, are stored", asyn
     body({
       workmanshipGuarantees: [
         { length: "4", unit: "weeks", description: "Drain unblocking, provided any later blockage isn't caused by misuse." },
-        { length: "12", unit: "months", description: "Remedial and installation works." },
+        { length: "1", unit: "years", description: "Remedial and installation works." },
       ],
     }),
   );
@@ -92,7 +92,7 @@ test("several guarantees, each with a term and what it covers, are stored", asyn
   const [saved] = await recordStore.listSupplierApplications();
   assert.deepEqual(saved.workmanshipGuarantees, [
     { length: 4, unit: "weeks", description: "Drain unblocking, provided any later blockage isn't caused by misuse." },
-    { length: 12, unit: "months", description: "Remedial and installation works." },
+    { length: 1, unit: "years", description: "Remedial and installation works." },
   ]);
 });
 

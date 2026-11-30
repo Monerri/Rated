@@ -19,16 +19,16 @@ test("several guarantees show the range on the card and each term with what it c
     {
       workmanshipGuarantees: [
         { length: 4, unit: "weeks", description: "Drain unblocking" },
-        { length: 12, unit: "months", description: "Remedial and installation works" },
+        { length: 1, unit: "years", description: "Remedial and installation works" },
       ],
     },
     "Workmanship guarantee",
   )!;
   assert.equal(r.status, "passed");
-  assert.equal(r.detail, "4 weeks to 12 months");
+  assert.equal(r.detail, "4 weeks to 1 year");
   assert.deepEqual(r.items, [
     { term: "4 weeks", description: "Drain unblocking" },
-    { term: "12 months", description: "Remedial and installation works" },
+    { term: "1 year", description: "Remedial and installation works" },
   ]);
 });
 

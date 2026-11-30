@@ -13,10 +13,10 @@ test("the card summary is one term, or the shortest to the longest", () => {
   assert.equal(guaranteeSummary([{ length: 10, unit: "years", description: "" }]), "10 years");
   assert.equal(
     guaranteeSummary([
-      { length: 12, unit: "months", description: "Repairs" },
+      { length: 1, unit: "years", description: "Repairs" },
       { length: 4, unit: "weeks", description: "Unblocking" },
     ]),
-    "4 weeks to 12 months",
+    "4 weeks to 1 year",
   );
 });
 
@@ -24,7 +24,7 @@ test("up to three are accepted, and every one opened must be complete", () => {
   const ok = parseGuarantees(
     [
       { length: "4", unit: "weeks", description: " Drain   unblocking " },
-      { length: "12", unit: "months", description: "Repairs" },
+      { length: "6", unit: "months", description: "Repairs" },
       { length: "5", unit: "years", description: "New drains" },
       { length: "1", unit: "years", description: "A fourth is ignored" },
     ],
@@ -39,7 +39,9 @@ test("up to three are accepted, and every one opened must be complete", () => {
 
   const tooLong = parseGuarantees([{ length: "51", unit: "years", description: "x" }], false);
   assert.ok(!tooLong.ok);
-  assert.ok(parseGuarantees([{ length: "600", unit: "months", description: "x" }], false).ok);
+  assert.ok(parseGuarantees([{ length: "11", unit: "months", description: "x" }], false).ok);
+  const twelveMonths = parseGuarantees([{ length: "12", unit: "months", description: "x" }], false);
+  assert.ok(!twelveMonths.ok && /choose Years/.test(twelveMonths.errors.guarantee0Length));
   assert.deepEqual(parseGuarantees([], true), { ok: true, guarantees: [] });
 });
 

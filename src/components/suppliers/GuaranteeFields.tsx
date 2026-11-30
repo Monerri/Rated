@@ -60,6 +60,7 @@ export function GuaranteeFields({
                   type="number"
                   inputMode="numeric"
                   min={1}
+                  max={g.unit === "months" ? 11 : undefined}
                   value={g.length}
                   onChange={(e) => update(i, { length: e.target.value })}
                   aria-invalid={errors[`guarantee${i}Length`] ? true : undefined}

@@ -6,12 +6,12 @@ import { getService, services } from "@/config/services";
 import {
   applicationTermsWording,
   competentPersonSchemes,
-  maxWorkmanshipGuaranteeYears,
   NO_SCHEME_VALUES,
   specialistTermsVersion,
   supplierDeclarationWording,
 } from "@/config/suppliers";
 import { supplierAcknowledgementEmail, supplierApplicationInternalEmail, trySend } from "@/lib/notifications";
+import { parseGuarantees } from "@/lib/guarantees";
 import { recordStore } from "@/lib/records";
 import { parseRecommendedBy } from "@/lib/referrals";
 import { getFunnel } from "@/funnels";
@@ -74,8 +74,7 @@ export async function POST(request: Request) {
   const ticked = Array.isArray(body.tradeSchemes) ? body.tradeSchemes.map(String) : body.competentPersonScheme ? [String(body.competentPersonScheme)] : [];
   const tradeSchemes = competentPersonSchemes.map((s) => s.value).filter((v) => ticked.includes(v));
   const schemeOther = str(body.competentPersonSchemeOther, 120);
-  const yearsRaw = String(body.workmanshipGuaranteeYears ?? "").trim();
-  const workmanshipGuaranteeYears = /^\d{1,2}$/.test(yearsRaw) ? Number(yearsRaw) : null;
+  const guarantees = parseGuarantees(body.workmanshipGuarantees, body.noWorkmanshipGuarantee === true);
   const ibgProvider = str(body.insuranceBackedGuaranteeProvider, 160);
   const googleProfileUrl = typeof body.googleProfileUrl === "string" ? normaliseUrl(body.googleProfileUrl) : null;
   const description = str(body.description, 2000);
@@ -106,8 +105,7 @@ export async function POST(request: Request) {
   else if (tradeSchemes.some((v) => NO_SCHEME_VALUES.includes(v)) && tradeSchemes.length > 1)
     errors.competentPersonScheme = "Please either tick your schemes, or tell us none applies, not both.";
   if (tradeSchemes.includes("other") && !schemeOther) errors.competentPersonSchemeOther = "Please tell us which scheme.";
-  if (workmanshipGuaranteeYears === null || workmanshipGuaranteeYears > maxWorkmanshipGuaranteeYears)
-    errors.workmanshipGuaranteeYears = `Please enter a number of years from 0 to ${maxWorkmanshipGuaranteeYears}. Enter 0 if you don't give a written guarantee.`;
+  if (!guarantees.ok) Object.assign(errors, guarantees.errors);
   if (!googleProfileUrl) errors.googleProfileUrl = "Please enter a link to your Google Business profile or reviews.";
   if (!description) errors.description = "Please tell us a little about your business.";
   if (!recommendedBy.ok) errors.recommendedBy = recommendedBy.error;
@@ -153,7 +151,7 @@ export async function POST(request: Request) {
       .join("; "),
     tradeSchemes,
     insuranceBackedGuaranteeProvider: ibgProvider ?? "",
-    workmanshipGuaranteeYears,
+    workmanshipGuarantees: guarantees.ok ? guarantees.guarantees : [],
     googleProfileUrl: googleProfileUrl!,
     description: description!,
     anythingElse,

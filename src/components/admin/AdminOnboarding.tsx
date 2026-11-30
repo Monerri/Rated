@@ -11,6 +11,7 @@ import { FormError } from "@/components/ui/Form";
 import { ReferralPanel } from "@/components/admin/ReferralPanel";
 import { referralInvitesFrom, referralsOpen } from "@/config/referrals";
 import { ordinalDate } from "@/lib/format";
+import { describeGuarantees, guaranteesOf } from "@/lib/guarantees";
 import { blankValues, SpecialistForm, valuesFromApplication, valuesFromSpecialist } from "@/components/admin/SpecialistForm";
 import type { Specialist, SupplierApplication } from "@/lib/types";
 
@@ -437,10 +438,7 @@ function ApplicationDetails({ a }: { a: SupplierApplication }) {
     ["Business", a.businessType === "sole_trader" ? "Sole trader: check identity and address" : `Limited company, Companies House ${a.companiesHouseNumber}`],
     ["Trade scheme", a.competentPersonScheme],
     ["Guarantee provider", a.insuranceBackedGuaranteeProvider || "None given"],
-    [
-      "Own workmanship guarantee",
-      a.workmanshipGuaranteeYears == null ? "Not asked (older application)" : a.workmanshipGuaranteeYears === 0 ? "None" : `${a.workmanshipGuaranteeYears} years`,
-    ],
+    ["Own workmanship guarantee", a.workmanshipGuarantees === undefined && a.workmanshipGuaranteeYears === undefined ? "Not asked (older application)" : describeGuarantees(guaranteesOf(a))],
     ["Google profile", a.googleProfileUrl],
     ["About", a.description],
     ["Recommended by", a.recommendedBy ? `“${a.recommendedBy.name}” (as typed). Confirm or check it in Referral below.` : "Nobody named"],

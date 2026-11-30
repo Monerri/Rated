@@ -4,6 +4,7 @@ import { bindings } from "@/lib/cloudflare";
 import { verifiedBadge, vettingChecks } from "@/config/vetting";
 import { isVerified } from "@/lib/vetting";
 import { checkRows } from "@/lib/checkSummary";
+import { describeGuarantees, guaranteesOf } from "@/lib/guarantees";
 import { formatMonthYear } from "@/lib/format";
 import { numberWord, SAVED_PROGRESS_MONTHS } from "@/lib/consent";
 import { formatCredits, priceListFor } from "@/lib/billing";
@@ -136,7 +137,11 @@ function checksBlock(s: Specialist): string {
   const badge = isVerified(s)
     ? `  ★ ${verifiedBadge.name}: passed every one of our checks`
     : `  Checked specialist: passed our required checks (not yet ${verifiedBadge.name})`;
-  const lines = checkRows(s).map((row) => `  ${row.special ? "★" : row.status === "passed" ? "✓" : row.status === "not_required" ? "–" : "○"} ${row.title}: ${row.detail}`);
+  const lines = checkRows(s).map(
+    (row) =>
+      `  ${row.special ? "★" : row.status === "passed" ? "✓" : row.status === "not_required" ? "–" : "○"} ${row.title}: ${row.detail}` +
+      (row.items ?? []).map((item) => `\n      - ${item.term}: ${item.description}`).join(""),
+  );
   return `${badge}\n${lines.join("\n")}\n  Checks last confirmed: ${formatMonthYear(s.checksLastConfirmed)}`;
 }
 
@@ -470,7 +475,7 @@ Services: ${serviceName}${
 Where they work: ${a.basePostcode ? `within ${a.radiusMiles} miles of ${a.basePostcode}${a.excludedPostcodes ? `, not ${a.excludedPostcodes}` : ""}` : [...a.areasCovered, a.otherAreas].filter(Boolean).join(", ")}
 Trade schemes: ${a.competentPersonScheme}
 Insurance-backed guarantee provider: ${a.insuranceBackedGuaranteeProvider || "none given"}
-Own workmanship guarantee: ${a.workmanshipGuaranteeYears == null ? "not given" : a.workmanshipGuaranteeYears === 0 ? "none" : `${a.workmanshipGuaranteeYears} years`}
+Own workmanship guarantee: ${describeGuarantees(guaranteesOf(a))}
 Google profile: ${a.googleProfileUrl}
 
 About the business:

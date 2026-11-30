@@ -7,6 +7,8 @@ import { competentPersonSchemes } from "@/config/suppliers";
 import { getFunnel } from "@/funnels";
 import { launch } from "@/config/launch";
 import { verifiedBadge, soleTraderChecklist } from "@/config/vetting";
+import { blankGuarantee, draftsOf, guaranteesOf, type GuaranteeDraft } from "@/lib/guarantees";
+import { GuaranteeFields } from "@/components/suppliers/GuaranteeFields";
 import { buttonClass } from "@/components/ui/Button";
 import { FormError, TextField } from "@/components/ui/Form";
 import type { Specialist, SupplierApplication } from "@/lib/types";
@@ -42,8 +44,9 @@ interface Values {
   identityCheck: string;
   guaranteeStatus: CheckChoice;
   guaranteeProvider: string;
-  /** Their own workmanship guarantee in years, as they told us. Blank if not known. */
-  workmanshipYears: string;
+  /** Their own workmanship guarantees, from their written guarantee. All blank means not known. */
+  guarantees: GuaranteeDraft[];
+  noGuarantee: boolean;
   guaranteeCheck: string;
   guaranteeReason: string;
   schemeStatus: CheckChoice;
@@ -90,7 +93,8 @@ export function valuesFromApplication(a: SupplierApplication): Values {
     legalScheme: legalOnes.map(label).join(", "),
     guaranteeStatus: provider ? "passed" : "not_passed",
     guaranteeProvider: provider,
-    workmanshipYears: a.workmanshipGuaranteeYears == null ? "" : String(a.workmanshipGuaranteeYears),
+    guarantees: draftsOf(guaranteesOf(a)),
+    noGuarantee: guaranteesOf(a)?.length === 0,
     schemeStatus: ticked.includes("not-applicable") ? "not_required" : named ? "passed" : "not_passed",
     schemeName: namedOnes.map(label).join(", "),
   };
@@ -140,7 +144,8 @@ export function valuesFromSpecialist(s: Specialist): Values {
     identityCheck: choiceOf(s, "identity") === "passed" && !soleTrader ? (notes?.identity ?? "") : "",
     guaranteeStatus: choiceOf(s, "insurance_backed_guarantee"),
     guaranteeProvider: s.checks.find((c) => c.id === "insurance_backed_guarantee" && c.passed)?.evidence.replace("Provider: ", "") ?? "",
-    workmanshipYears: s.workmanshipGuaranteeYears == null ? "" : String(s.workmanshipGuaranteeYears),
+    guarantees: draftsOf(guaranteesOf(s)),
+    noGuarantee: guaranteesOf(s)?.length === 0,
     guaranteeCheck: choiceOf(s, "insurance_backed_guarantee") === "passed" ? (notes?.guarantee ?? "") : "",
     guaranteeReason: reasonOf(s, "insurance_backed_guarantee"),
     schemeStatus: choiceOf(s, "competent_person_scheme"),
@@ -180,7 +185,8 @@ export function blankValues(): Values {
     identityCheck: "",
     guaranteeStatus: "not_passed",
     guaranteeProvider: "",
-    workmanshipYears: "",
+    guarantees: [blankGuarantee()],
+    noGuarantee: false,
     guaranteeCheck: "",
     guaranteeReason: "",
     schemeStatus: "not_passed",
@@ -312,7 +318,8 @@ export function SpecialistForm({
       legal: { needed: v.legalNeeded, scheme: v.legalScheme, registration: v.legalRegistration, check: v.legalCheck },
       identity: { status: v.identityStatus, check: v.identityCheck },
       guarantee: { status: v.guaranteeStatus, provider: v.guaranteeProvider, check: v.guaranteeCheck, reason: v.guaranteeReason },
-      workmanshipGuaranteeYears: v.workmanshipYears,
+      workmanshipGuarantees: v.noGuarantee ? [] : v.guarantees,
+      noWorkmanshipGuarantee: v.noGuarantee,
       scheme: { status: v.schemeStatus, name: v.schemeName, registration: v.schemeRegistration, check: v.schemeCheck, reason: v.schemeReason },
       applicationId,
     };
@@ -586,13 +593,13 @@ export function SpecialistForm({
           />
         )}
 
-        <TextField
-          label="Their own workmanship guarantee (years)"
-          inputMode="numeric"
-          hint="From their written guarantee: ask to see it before you save. Homeowners see it as a ticked line. 0 means none; leave blank if you don't know."
-          value={v.workmanshipYears}
-          onChange={(e) => set("workmanshipYears", e.target.value)}
-          error={errors.workmanshipGuaranteeYears}
+        <GuaranteeFields
+          who="they"
+          value={v.guarantees}
+          none={v.noGuarantee}
+          onChange={(g) => set("guarantees", g)}
+          onNoneChange={(n) => set("noGuarantee", n)}
+          errors={errors}
         />
 
         <h3 className="font-bold">6. Trade scheme</h3>

@@ -5,7 +5,7 @@ import { freeCreditsFor, launch } from "@/config/launch";
 import { addCredit } from "@/lib/billing";
 import { newPaymentReference, paymentReference, topUpInstructions } from "@/lib/payments";
 import { site } from "@/config/site";
-import { specialistTermsVersion, specialistTermsWording, termsInviteDays, maxWorkmanshipGuaranteeYears } from "@/config/suppliers";
+import { specialistTermsVersion, specialistTermsWording, termsInviteDays } from "@/config/suppliers";
 import { verifiedBadge, vettingStandard, soleTraderChecklist } from "@/config/vetting";
 import { isVerified, missingForBadge } from "@/lib/vetting";
 import { getFunnel } from "@/funnels";
@@ -13,11 +13,12 @@ import { bindings } from "@/lib/cloudflare";
 import { lookupPostcode } from "@/lib/geo";
 import { trySend, type Email } from "@/lib/notifications";
 import { normalisePostcode, postcodeArea } from "@/lib/postcode";
+import { parseGuarantees } from "@/lib/guarantees";
 import { recordStore } from "@/lib/records";
 import { awardReferralIfDue } from "@/lib/referrals";
 import { EMAIL, normaliseCompanyNumber, normalisePhone, normaliseUrl, requestOrigin, str } from "@/lib/request";
 import { allSpecialists } from "@/lib/specialistDirectory";
-import type { AdminRole, Specialist, SupplierApplication, TermsAcceptance, VettingCheckResult } from "@/lib/types";
+import type { AdminRole, Specialist, SupplierApplication, TermsAcceptance, VettingCheckResult, Guarantee } from "@/lib/types";
 
 /**
  * Approving specialists on /admin, and their acceptance of the Specialist
@@ -49,8 +50,8 @@ export interface SpecialistDraft {
   /** For the badge. Sole traders are covered by the identity and address check. */
   identity: { status: "passed"; check: string } | { status: "not_passed" };
   guarantee: OptionalCheck<{ provider: string }>;
-  /** Their own workmanship guarantee in years (0 = none), or null if not known. */
-  workmanshipGuaranteeYears: number | null;
+  /** Their own workmanship guarantees (empty = none), or null if not known. */
+  workmanshipGuarantees: Guarantee[] | null;
   scheme: OptionalCheck<{ name: string; registration: string }>;
   checksConfirmedOn: string;
 }
@@ -119,10 +120,11 @@ export function parseDraft(body: Record<string, unknown> | null): { ok: true; dr
   const scheme = optional(sc);
   const schemeName = str(sc.name, 120) ?? "";
   const schemeRegistration = str(sc.registration, 60) ?? "";
-  const yearsRaw = String(b.workmanshipGuaranteeYears ?? "").trim();
-  const workmanshipGuaranteeYears = yearsRaw === "" ? null : /^\d{1,2}$/.test(yearsRaw) ? Number(yearsRaw) : NaN;
-  if (Number.isNaN(workmanshipGuaranteeYears) || (workmanshipGuaranteeYears ?? 0) > maxWorkmanshipGuaranteeYears)
-    errors.workmanshipGuaranteeYears = `Enter a number of years from 0 to ${maxWorkmanshipGuaranteeYears}, or leave it blank.`;
+  // Guarantees: none, not known (left blank), or up to three terms with what each covers.
+  const guaranteeList = Array.isArray(b.workmanshipGuarantees) ? (b.workmanshipGuarantees as Record<string, unknown>[]) : [];
+  const allBlank = guaranteeList.every((g) => !String(g?.length ?? "").trim() && !String(g?.description ?? "").trim());
+  const parsedGuarantees = b.noWorkmanshipGuarantee !== true && allBlank ? null : parseGuarantees(guaranteeList, b.noWorkmanshipGuarantee === true);
+  if (parsedGuarantees && !parsedGuarantees.ok) Object.assign(errors, parsedGuarantees.errors);
   const checksConfirmedOn = String(b.checksConfirmedOn ?? "");
   const confirmedDate = new Date(`${checksConfirmedOn}T00:00:00Z`);
 
@@ -186,7 +188,7 @@ export function parseDraft(body: Record<string, unknown> | null): { ok: true; dr
       about,
       googleRating,
       googleReviewCount,
-      workmanshipGuaranteeYears: Number.isNaN(workmanshipGuaranteeYears) ? null : workmanshipGuaranteeYears,
+      workmanshipGuarantees: parsedGuarantees && parsedGuarantees.ok ? parsedGuarantees.guarantees : null,
       business: soleTrader
         ? { type: "sole_trader", check: businessCheck, checklist }
         : { type: "limited", companiesHouseNumber: companiesHouseNumber!, check: businessCheck },
@@ -310,7 +312,8 @@ export async function buildSpecialist(
     about: d.about,
     googleRating: d.googleRating,
     googleReviewCount: d.googleReviewCount,
-    workmanshipGuaranteeYears: d.workmanshipGuaranteeYears,
+    workmanshipGuarantees: d.workmanshipGuarantees,
+    workmanshipGuaranteeYears: undefined,
     checks: checksFrom(d),
     checksLastConfirmed: d.checksConfirmedOn,
     ...(d.skipLaterLeadsFor.length ? { skipLaterLeadsFor: d.skipLaterLeadsFor } : {}),

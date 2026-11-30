@@ -162,10 +162,13 @@ export interface Specialist {
   /** ISO date the checks were last confirmed. */
   checksLastConfirmed: string;
   /**
-   * Years the business guarantees its own workmanship for, as it told us
-   * (separate from any insurance-backed guarantee). 0 means no written
-   * guarantee; missing means we don't know.
+   * The business's own workmanship guarantees (up to three, each a term and
+   * the work it covers), from its written guarantee and separate from any
+   * insurance-backed guarantee. An empty list means none; missing means we
+   * don't know. Read with guaranteesOf in lib/guarantees.ts.
    */
+  workmanshipGuarantees?: Guarantee[] | null;
+  /** Older records only: a single term in years. */
   workmanshipGuaranteeYears?: number | null;
   /** Services for which they don't want discounted "in 3 to 6 months" leads. */
   skipLaterLeadsFor?: string[];
@@ -364,7 +367,7 @@ export interface SpecialistCoverage {
 /** The parts of a specialist record that may be shown to homeowners. */
 export type PublicSpecialist = Pick<
   Specialist,
-  "slug" | "name" | "isDemo" | "services" | "googleRating" | "googleReviewCount" | "checks" | "checksLastConfirmed" | "workmanshipGuaranteeYears"
+  "slug" | "name" | "isDemo" | "services" | "googleRating" | "googleReviewCount" | "checks" | "checksLastConfirmed" | "workmanshipGuarantees" | "workmanshipGuaranteeYears"
 >;
 
 /** A business asking to be considered for introductions. Not an approval. */
@@ -405,7 +408,9 @@ export interface SupplierApplication {
   /** Every scheme ticked, by value (config/suppliers.ts), plus "other". Missing on older applications, which chose one. */
   tradeSchemes?: string[];
   insuranceBackedGuaranteeProvider: string;
-  /** Years they guarantee their own work for (0 = no written guarantee). Missing on older applications. */
+  /** Their own workmanship guarantees (an empty list means none). Missing on older applications. */
+  workmanshipGuarantees?: Guarantee[] | null;
+  /** Older applications only: a single term in years. */
   workmanshipGuaranteeYears?: number | null;
   googleProfileUrl: string;
   description: string;
@@ -467,4 +472,14 @@ export interface ReferralAward {
   recommenderEntryId: string | null;
   recommendedEntryId: string;
   awardedAt: string;
+}
+
+export type GuaranteeUnit = "years" | "months" | "weeks" | "days";
+
+/** One of a business's own workmanship guarantees: a term and the work it covers. */
+export interface Guarantee {
+  length: number;
+  unit: GuaranteeUnit;
+  /** What it covers and any conditions, as the business words it. Empty only on records converted from a single number of years. */
+  description: string;
 }

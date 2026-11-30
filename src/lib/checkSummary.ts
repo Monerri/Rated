@@ -1,4 +1,5 @@
 import { checkStatus } from "@/lib/vetting";
+import { formatTerm, guaranteeSummary, guaranteesOf } from "@/lib/guarantees";
 import type { PublicSpecialist, VettingCheckId } from "@/lib/types";
 
 /**
@@ -16,6 +17,8 @@ export interface CheckRow {
   detail: string;
   /** Shown as something extra, with a star, for example an insurance-backed guarantee. */
   special?: boolean;
+  /** Fuller detail where one line isn't enough: each guarantee's term and what it covers. */
+  items?: { term: string; description: string }[];
 }
 
 const strip = (evidence: string) =>
@@ -50,13 +53,19 @@ export function checkRows(s: PublicSpecialist): CheckRow[] {
         ? { title: "Trade or legal registration", status: "passed", detail: names.join(" · ") }
         : { title: "Trade or legal registration", status: "not_required", detail: "None needed for this work" };
 
-  // 3. The business's own workmanship guarantee, as it told us: a tick with its length.
+  // 3. The business's own workmanship guarantees: a tick with the term, or the range of terms,
+  //    and each term with what it covers.
   const ibg = st("insurance_backed_guarantee");
-  const years = s.workmanshipGuaranteeYears;
+  const gs = guaranteesOf(s);
   const workmanship: CheckRow =
-    years != null && years > 0
-      ? { title: "Workmanship guarantee", status: "passed", detail: `${years} year${years === 1 ? "" : "s"}` }
-      : years === 0
+    gs && gs.length > 0
+      ? {
+          title: "Workmanship guarantee",
+          status: "passed",
+          detail: guaranteeSummary(gs),
+          ...(gs.some((g) => g.description) ? { items: gs.map((g) => ({ term: formatTerm(g), description: g.description })) } : {}),
+        }
+      : gs
         ? { title: "Workmanship guarantee", status: "partial", detail: "No written guarantee" }
         : ibg === "not_required"
           ? { title: "Workmanship guarantee", status: "not_required", detail: "Not needed for this work" }

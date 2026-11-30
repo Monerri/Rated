@@ -30,7 +30,7 @@ function body(extra: Record<string, unknown> = {}) {
     businessType: "limited",
     companiesHouseNumber: "12345678",
     tradeSchemes: ["none"],
-    workmanshipGuaranteeYears: "2",
+    workmanshipGuarantees: [{ length: "2", unit: "years", description: "All our work" }],
     googleProfileUrl: "https://g.page/new-drains",
     description: "Drains and pipes.",
     declaration: { ...supplierDeclarationWording(), given: true },
@@ -79,14 +79,31 @@ test("a scheme can't be ticked alongside 'not currently registered', and at leas
   assert.equal(none.status, 400);
 });
 
-test("the workmanship guarantee years are required, from 0 to 50, and stored", async () => {
-  for (const bad of ["", "-1", "two", "51"]) {
-    const res = await post(body({ workmanshipGuaranteeYears: bad }));
-    assert.equal(res.status, 400, `"${bad}" should be rejected`);
-    assert.ok(((await res.json()) as { fields: Record<string, string> }).fields.workmanshipGuaranteeYears);
-  }
-  const ok = await post(body({ workmanshipGuaranteeYears: "0" }));
-  assert.equal(ok.status, 201);
+test("several guarantees, each with a term and what it covers, are stored", async () => {
+  const res = await post(
+    body({
+      workmanshipGuarantees: [
+        { length: "4", unit: "weeks", description: "Drain unblocking, provided any later blockage isn't caused by misuse." },
+        { length: "12", unit: "months", description: "Remedial and installation works." },
+      ],
+    }),
+  );
+  assert.equal(res.status, 201);
   const [saved] = await recordStore.listSupplierApplications();
-  assert.equal(saved.workmanshipGuaranteeYears, 0);
+  assert.deepEqual(saved.workmanshipGuarantees, [
+    { length: 4, unit: "weeks", description: "Drain unblocking, provided any later blockage isn't caused by misuse." },
+    { length: 12, unit: "months", description: "Remedial and installation works." },
+  ]);
+});
+
+test("the first guarantee must be complete, unless they give none", async () => {
+  const bad = await post(body({ workmanshipGuarantees: [{ length: "", unit: "years", description: "" }] }));
+  assert.equal(bad.status, 400);
+  const fields = ((await bad.json()) as { fields: Record<string, string> }).fields;
+  assert.ok(fields.guarantee0Length && fields.guarantee0Description);
+
+  const none = await post(body({ workmanshipGuarantees: [], noWorkmanshipGuarantee: true }));
+  assert.equal(none.status, 201);
+  const [saved] = await recordStore.listSupplierApplications();
+  assert.deepEqual(saved.workmanshipGuarantees, []);
 });

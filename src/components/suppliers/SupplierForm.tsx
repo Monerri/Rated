@@ -6,13 +6,14 @@ import { maxRadiusMiles, radiusOptions } from "@/config/coverage";
 import {
   applicationTermsWording,
   competentPersonSchemes,
-  maxWorkmanshipGuaranteeYears,
   NO_SCHEME_VALUES,
   supplierDeclarationWording,
 } from "@/config/suppliers";
 import { referrals, referralsOpen } from "@/config/referrals";
 import { site } from "@/config/site";
 import { getSourceInfo } from "@/lib/source";
+import { blankGuarantee, type GuaranteeDraft } from "@/lib/guarantees";
+import { GuaranteeFields } from "@/components/suppliers/GuaranteeFields";
 import { buttonClass } from "@/components/ui/Button";
 import { getFunnel } from "@/funnels";
 import { ConsentCheckbox, FormError, SelectField, TextAreaField, TextField } from "@/components/ui/Form";
@@ -27,6 +28,8 @@ export function SupplierForm({ services }: { services: Pick<Service, "slug" | "n
   const [formError, setFormError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [schemes, setSchemes] = useState<string[]>([]);
+  const [guarantees, setGuarantees] = useState<GuaranteeDraft[]>([blankGuarantee()]);
+  const [noGuarantee, setNoGuarantee] = useState(false);
   const [offered, setOffered] = useState<string[]>([]);
   const [businessType, setBusinessType] = useState<"limited" | "sole_trader">("limited");
   const [status, setStatus] = useState<"idle" | "sending" | "done">("idle");
@@ -61,7 +64,8 @@ export function SupplierForm({ services }: { services: Pick<Service, "slug" | "n
         tradeSchemes: schemes,
         competentPersonSchemeOther: get("competentPersonSchemeOther"),
         insuranceBackedGuaranteeProvider: get("insuranceBackedGuaranteeProvider"),
-        workmanshipGuaranteeYears: get("workmanshipGuaranteeYears"),
+        workmanshipGuarantees: noGuarantee ? [] : guarantees,
+        noWorkmanshipGuarantee: noGuarantee,
         googleProfileUrl: get("googleProfileUrl"),
         description: get("description"),
         recommendedBy: get("recommendedBy"),
@@ -275,16 +279,7 @@ export function SupplierForm({ services }: { services: Pick<Service, "slug" | "n
         {schemes.includes("other") && (
           <TextField label="Which other scheme?" name="competentPersonSchemeOther" maxLength={120} error={errors.competentPersonSchemeOther} />
         )}
-        <TextField
-          label="How many years do you guarantee your work for?"
-          name="workmanshipGuaranteeYears"
-          type="number"
-          inputMode="numeric"
-          min={0}
-          max={maxWorkmanshipGuaranteeYears}
-          hint="Your own written guarantee on your workmanship, separate from any insurance-backed guarantee. Enter 0 if you don't give one."
-          error={errors.workmanshipGuaranteeYears}
-        />
+        <GuaranteeFields value={guarantees} none={noGuarantee} onChange={setGuarantees} onNoneChange={setNoGuarantee} errors={errors} />
         <TextField
           label="Insurance-backed guarantee provider (optional)"
           name="insuranceBackedGuaranteeProvider"

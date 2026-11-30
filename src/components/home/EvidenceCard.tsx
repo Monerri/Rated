@@ -74,6 +74,18 @@ export function EvidenceCard({ specialist }: { specialist: PublicSpecialist }) {
                 <span className="block truncate text-[13px] text-muted" title={row.detail}>
                   {row.detail}
                 </span>
+                {row.items && (
+                  <details className="mt-1 text-[13px] text-muted">
+                    <summary className="cursor-pointer font-semibold text-blue">What&apos;s covered</summary>
+                    <ul className="mt-1 grid gap-1">
+                      {row.items.map((item, i) => (
+                        <li key={i}>
+                          <span className="font-semibold text-ink">{item.term}:</span> {item.description}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </span>
             </li>
           );

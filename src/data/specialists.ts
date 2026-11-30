@@ -79,7 +79,7 @@ export const demoSpecialist: Specialist = {
     "Example scheme",
     "A family-run window, door and conservatory installer.",
   ),
-  workmanshipGuaranteeYears: 10,
+  workmanshipGuarantees: [{ length: 10, unit: "years", description: "All our installation work" }],
 };
 
 export function getSpecialist(slug: string): Specialist | undefined {

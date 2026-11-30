@@ -1,3 +1,4 @@
+import { guaranteesOf } from "@/lib/guarantees";
 import { checkEmail, checkPhone } from "@/lib/contact-checks";
 import { submitEnquiry } from "@/lib/enquiries";
 import { EMAIL, jsonError, normalisePhone, parseSource, readJson, requestOrigin, str } from "@/lib/request";
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
         googleRating: s.googleRating,
         checks: s.checks,
         checksLastConfirmed: s.checksLastConfirmed,
-        workmanshipGuaranteeYears: s.workmanshipGuaranteeYears ?? null,
+        workmanshipGuarantees: guaranteesOf(s),
       })),
     },
     { status: 201 },

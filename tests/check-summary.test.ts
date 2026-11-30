@@ -14,6 +14,24 @@ test("the workmanship guarantee shows as a tick with its length", () => {
   assert.equal(row({}, "Workmanship guarantee")!.detail, "Not confirmed yet");
 });
 
+test("several guarantees show the range on the card and each term with what it covers", () => {
+  const r = row(
+    {
+      workmanshipGuarantees: [
+        { length: 4, unit: "weeks", description: "Drain unblocking" },
+        { length: 12, unit: "months", description: "Remedial and installation works" },
+      ],
+    },
+    "Workmanship guarantee",
+  )!;
+  assert.equal(r.status, "passed");
+  assert.equal(r.detail, "4 weeks to 12 months");
+  assert.deepEqual(r.items, [
+    { term: "4 weeks", description: "Drain unblocking" },
+    { term: "12 months", description: "Remedial and installation works" },
+  ]);
+});
+
 test("without an insurance-backed guarantee there's no extra line, and nothing negative about it", () => {
   const r = rows({ workmanshipGuaranteeYears: 5 });
   assert.equal(r.length, 4);

@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { buttonClass } from "@/components/ui/Button";
-import { blankGuarantee, guaranteeUnits, maxGuaranteeDescription, maxGuarantees, type GuaranteeDraft } from "@/lib/guarantees";
+import { blankGuarantee, guaranteeUnits, maxGuaranteeDescription, maxGuarantees, maxTerm, type GuaranteeDraft } from "@/lib/guarantees";
 import type { GuaranteeUnit } from "@/lib/types";
 
 const inputClass =
@@ -60,7 +60,7 @@ export function GuaranteeFields({
                   type="number"
                   inputMode="numeric"
                   min={1}
-                  max={g.unit === "months" ? 11 : undefined}
+                  max={maxTerm[g.unit]}
                   value={g.length}
                   onChange={(e) => update(i, { length: e.target.value })}
                   aria-invalid={errors[`guarantee${i}Length`] ? true : undefined}

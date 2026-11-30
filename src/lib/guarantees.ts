@@ -15,10 +15,16 @@ export const guaranteeUnits: { value: GuaranteeUnit; label: string }[] = [
   { value: "days", label: "Days" },
 ];
 /**
- * Longest term accepted for each unit. Months stop at 11, so 12 months or
- * more is entered in years, which keeps terms tidy ("1 year", not "12 months").
+ * Longest term accepted for each unit, so each term uses the tidiest unit:
+ * up to 30 days, 51 weeks or 11 months; anything longer is entered in a
+ * bigger unit ("1 year", not "12 months" or "52 weeks").
  */
-const MAX: Record<GuaranteeUnit, number> = { years: 50, months: 11, weeks: 2600, days: 18250 };
+export const maxTerm: Record<GuaranteeUnit, number> = { years: 50, months: 11, weeks: 51, days: 30 };
+const TOO_LONG: Partial<Record<GuaranteeUnit, string>> = {
+  months: "For 12 months or more, please choose Years, for example 1 year.",
+  weeks: "For 52 weeks or more, please choose Years, for example 1 year.",
+  days: "For more than 30 days, please choose Weeks or Months.",
+};
 export const maxGuaranteeDescription = 300;
 
 /** What a form holds for one guarantee, before checking. */
@@ -68,11 +74,9 @@ export function parseGuarantees(
     const lengthText = String(raw?.length ?? "").trim();
     const length = /^\d{1,5}$/.test(lengthText) ? Number(lengthText) : NaN;
     const description = String(raw?.description ?? "").trim().replace(/\s+/g, " ");
-    if (!(length >= 1 && length <= MAX[unit]))
+    if (!(length >= 1 && length <= maxTerm[unit]))
       errors[`guarantee${i}Length`] =
-        unit === "months" && length > MAX.months
-          ? "For 12 months or more, please choose Years, for example 1 year."
-          : `Enter a whole number of ${unit} from 1 to ${MAX[unit]}.`;
+        length > maxTerm[unit] && TOO_LONG[unit] ? TOO_LONG[unit] : `Enter a whole number of ${unit} from 1 to ${maxTerm[unit]}.`;
     if (!description) errors[`guarantee${i}Description`] = "Say what work this guarantee covers.";
     else if (description.length > maxGuaranteeDescription) errors[`guarantee${i}Description`] = `Please keep this to ${maxGuaranteeDescription} characters or fewer.`;
     if (!errors[`guarantee${i}Length`] && !errors[`guarantee${i}Description`]) guarantees.push({ length, unit, description });

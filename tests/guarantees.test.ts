@@ -42,6 +42,12 @@ test("up to three are accepted, and every one opened must be complete", () => {
   assert.ok(parseGuarantees([{ length: "11", unit: "months", description: "x" }], false).ok);
   const twelveMonths = parseGuarantees([{ length: "12", unit: "months", description: "x" }], false);
   assert.ok(!twelveMonths.ok && /choose Years/.test(twelveMonths.errors.guarantee0Length));
+  assert.ok(parseGuarantees([{ length: "51", unit: "weeks", description: "x" }], false).ok);
+  const weeks = parseGuarantees([{ length: "52", unit: "weeks", description: "x" }], false);
+  assert.ok(!weeks.ok && /choose Years/.test(weeks.errors.guarantee0Length));
+  assert.ok(parseGuarantees([{ length: "30", unit: "days", description: "x" }], false).ok);
+  const days = parseGuarantees([{ length: "31", unit: "days", description: "x" }], false);
+  assert.ok(!days.ok && /Weeks or Months/.test(days.errors.guarantee0Length));
   assert.deepEqual(parseGuarantees([], true), { ok: true, guarantees: [] });
 });
 

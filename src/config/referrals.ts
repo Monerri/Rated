@@ -17,7 +17,7 @@ export const referrals = {
 };
 
 /**
- * The automatic referral invite email (lib/referralInvites.ts) goes to
+ * The automatic referral invitation email (lib/referralInvites.ts) goes to
  * specialists who go live from this moment, the morning after they do.
  * Anyone live before it can be sent one from /admin.
  */

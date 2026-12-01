@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Opened from the link in offer emails to specialists, such as the referral invite. */
+/** Opened from the link in offer emails to specialists, such as the referral invitation. */
 export default async function StopOffersPage({ params }: PageProps<"/offers/stop/[token]">) {
   const { token } = await params;
   return <StopOffers token={token} />;

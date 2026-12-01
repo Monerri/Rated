@@ -8,7 +8,7 @@ import { recordStore } from "@/lib/records";
 import type { Specialist } from "@/lib/types";
 
 /**
- * The referral invite: one email per specialist, the morning after they go
+ * The referral invitation: one email per specialist, the morning after they go
  * live, inviting them to recommend other businesses (Specialist terms,
  * "Referral credits"). It's promotional, so it carries a "stop offers like
  * this" link and is never sent to anyone who has used it.
@@ -76,7 +76,7 @@ You're receiving this because ${business} is an approved ${site.name} specialist
   };
 }
 
-/** Why a specialist can't be sent the invite right now, or null if they can. */
+/** Why a specialist can't be sent the invitation right now, or null if they can. */
 export function inviteBlocker(s: Specialist, now = new Date()): string | null {
   if (s.isDemo || s.onboarding?.status !== "active") return "They aren't live yet.";
   if (s.onboarding.offersOptOut) return "They've asked us not to send offers.";
@@ -94,7 +94,7 @@ async function send(s: Specialist, origin: string, now: Date): Promise<boolean> 
 }
 
 /**
- * Daily job: sends the invite to specialists who went live before today
+ * Daily job: sends the invitation to specialists who went live before today
  * (so it arrives the morning after their welcome email), from
  * referralInvitesFrom onwards. Earlier specialists can be sent it from /admin.
  */

@@ -109,7 +109,7 @@ export function AdminOnboarding({ token, owner, onChanged }: { token: string; ow
     const res = await fetch(`/api/admin/specialists/${s.slug}/referral-invite`, { method: "POST", headers });
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     if (!res.ok) return setError(body.error ?? "That didn't work.");
-    setMessage(`The referral invite has been emailed to ${s.name}.`);
+    setMessage(`The referral invitation has been emailed to ${s.name}.`);
     await load();
   }
 
@@ -350,7 +350,7 @@ export function AdminOnboarding({ token, owner, onChanged }: { token: string; ow
                 </button>
                 {s.onboarding?.status === "active" && !s.onboarding.referralInviteSentAt && !s.onboarding.offersOptOut && referralsOpen() && (
                   <button type="button" className={buttonClass("secondary", "sm")} onClick={() => void sendReferralInvite(s)}>
-                    Send the referral invite
+                    Send the referral invitation
                   </button>
                 )}
                 {s.onboarding?.status !== "active" && (
@@ -419,12 +419,12 @@ export function AdminOnboarding({ token, owner, onChanged }: { token: string; ow
   );
 }
 
-/** The referral invite and offers status, in words and symbols. */
+/** The referral invitation and offers status, in words and symbols. */
 function offersText(s: Specialist): string {
   const o = s.onboarding!;
   if (o.offersOptOut) return `✕ Asked not to receive offers (${date(o.offersOptOut.at)})`;
-  if (o.referralInviteSentAt) return `✓ Referral invite sent ${date(o.referralInviteSentAt)}`;
-  return `○ Referral invite not sent yet (sent automatically the morning after going live, for specialists live from ${ordinalDate(referralInvitesFrom, true)})`;
+  if (o.referralInviteSentAt) return `✓ Referral invitation sent ${date(o.referralInviteSentAt)}`;
+  return `○ Referral invitation not sent yet (sent automatically the morning after going live, for specialists live from ${ordinalDate(referralInvitesFrom, true)})`;
 }
 
 function ApplicationDetails({ a }: { a: SupplierApplication }) {

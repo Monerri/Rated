@@ -8,11 +8,11 @@ import { renderPostMarkdown, wordCount } from "@/lib/markdown";
 import type { BlogPost } from "@/lib/types";
 
 /**
- * Guides and blog posts are Markdown files in /content. Adding a file adds a
- * page. Posts dated in the future stay hidden until that date, so a week of
- * posts can be committed at once and appear one a day. Blog posts written on
- * /admin are added from content/blog-db.json, which the deploy fetches before
- * building (scripts/fetch-blog-posts.mjs). Server only, and read at build time.
+ * Guides and blog posts are written on /admin and added from
+ * content/blog-db.json and content/guides-db.json, which the deploy fetches
+ * before building (scripts/fetch-blog-posts.mjs). The original Markdown files
+ * in /content are used until they've been copied to /admin. Posts dated in
+ * the future stay hidden until that date. Server only, read at build time.
  */
 
 export type Collection = "guides" | "blog" | "legal";
@@ -78,13 +78,13 @@ function readArticle(collection: Collection, file: string): Article {
   };
 }
 
-/** Blog posts written on /admin, as fetched before the build. */
-function adminPosts(): Article[] {
-  const file = path.join(ROOT, "blog-db.json");
-  if (!fs.existsSync(file)) return [];
-  const { posts } = JSON.parse(fs.readFileSync(file, "utf8")) as { posts: BlogPost[] };
-  return posts.map((p) => ({
-    collection: "blog" as const,
+/** Posts written on /admin, as fetched before the build, and the original files they replace. */
+function adminPosts(collection: "blog" | "guides"): { articles: Article[]; replaces: string[] } {
+  const file = path.join(ROOT, `${collection}-db.json`);
+  if (!fs.existsSync(file)) return { articles: [], replaces: [] };
+  const { posts, replaces } = JSON.parse(fs.readFileSync(file, "utf8")) as { posts: BlogPost[]; replaces?: string[] };
+  const articles = posts.map((p) => ({
+    collection,
     slug: p.slug,
     title: p.title,
     description: p.summary,
@@ -94,12 +94,13 @@ function adminPosts(): Article[] {
     tags: [],
     author: `The ${site.name} team`,
     readingMinutes: Math.max(1, Math.round(wordCount(p.body) / 220)),
-    order: 100,
+    order: p.order ?? 100,
     html: renderPostMarkdown(p.body),
     image: p.image ? { src: `/blog-images/${p.image.id}.${p.image.ext}`, alt: p.image.alt, width: p.image.width, height: p.image.height } : null,
     seoTitle: p.seoTitle,
     seoDescription: p.seoDescription,
   }));
+  return { articles, replaces: replaces ?? [] };
 }
 
 function isPublished(a: Article, now: Date): boolean {
@@ -114,9 +115,10 @@ export function getArticles(collection: Collection, now = new Date()): Article[]
     .readdirSync(dir)
     .filter((f) => f.endsWith(".md") && !f.startsWith("_"))
     .map((f) => readArticle(collection, f));
-  // A Markdown file wins if a web address is ever used twice.
-  const fromAdmin = collection === "blog" ? adminPosts().filter((p) => !files.some((f) => f.slug === p.slug)) : [];
-  const all = [...files, ...fromAdmin].filter((a) => isPublished(a, now));
+  // Once a file has been copied to /admin, the copy replaces it (even while it's a draft).
+  const fromAdmin = collection === "legal" ? { articles: [], replaces: [] } : adminPosts(collection);
+  const hidden = new Set([...fromAdmin.replaces, ...fromAdmin.articles.map((a) => a.slug)]);
+  const all = [...files.filter((f) => !hidden.has(f.slug)), ...fromAdmin.articles].filter((a) => isPublished(a, now));
   return collection === "guides"
     ? all.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
     : all.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));

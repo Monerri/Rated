@@ -48,4 +48,5 @@ next-env.d.ts
 # generated at build time (next.config.ts, scripts/fetch-blog-posts.mjs)
 /src/generated/
 /content/blog-db.json
+/content/guides-db.json
 /public/blog-images/

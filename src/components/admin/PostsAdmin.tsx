@@ -8,7 +8,7 @@ import { FormError } from "@/components/ui/Form";
 import { limits, slugify } from "@/lib/blog-shared";
 import { ordinalDate } from "@/lib/format";
 import { renderPostMarkdown } from "@/lib/markdown";
-import type { BlogPost } from "@/lib/types";
+import type { BlogPost, PostKind } from "@/lib/types";
 
 type Listed = BlogPost & { state: "draft" | "scheduled" | "published" };
 type Deploy = "started" | "not_configured" | "failed" | null;
@@ -16,6 +16,25 @@ type Deploy = "started" | "not_configured" | "failed" | null;
 const today = () => new Date().toISOString().slice(0, 10);
 const field = "w-full rounded-lg border-[1.5px] border-line-strong bg-surface px-3.5 text-[16px] text-ink focus:border-blue focus:outline-none";
 const STATE_TEXT: Record<Listed["state"], string> = { draft: "✎ Draft", scheduled: "◷ Scheduled", published: "✓ Published" };
+
+/** Words and addresses for each section. */
+const SECTION: Record<PostKind, { noun: string; heading: string; page: string; path: string; intro: string }> = {
+  blog: {
+    noun: "post",
+    heading: "Blog posts",
+    page: "the blog",
+    path: "/blog/",
+    intro: "Write, edit, schedule or unpublish blog posts. A main image is optional: posts without one are shown as text only.",
+  },
+  guides: {
+    noun: "guide",
+    heading: "Guides",
+    page: "the Guides page",
+    path: "/guides/",
+    intro:
+      "Write, edit, reorder or unpublish guides. Each guide is listed on the Guides page under its related service; guides without one are listed under \u201cStaying safe\u201d. The first three also appear on the home page.",
+  },
+};
 
 /** Shrinks a photo in the browser (longest side 1600px) and returns it as JPEG, base64. */
 async function resize(file: File): Promise<{ base64: string; width: number; height: number }> {
@@ -41,17 +60,60 @@ function deployMessage(deploy: Deploy, what: string): string {
   return what;
 }
 
-/** The Blog tab on /admin: write, preview, publish, schedule, unpublish and delete posts. */
-export function BlogAdmin({ token }: { token: string }) {
+/** The Blog and Guides tabs on /admin: write, preview, publish, schedule, unpublish, delete and (guides) reorder. */
+export function PostsAdmin({ token, kind, owner }: { token: string; kind: PostKind; owner: boolean }) {
+  const words = SECTION[kind];
   const [posts, setPosts] = useState<Listed[]>([]);
+  const [waiting, setWaiting] = useState<Record<PostKind, number>>({ blog: 0, guides: 0 });
   const [editing, setEditing] = useState<Listed | "new" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [reordered, setReordered] = useState(false);
+  const [busy, setBusy] = useState(false);
   const auth = { authorization: `Bearer ${token}` };
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/blog", { headers: { authorization: `Bearer ${token}` } });
-    if (res.ok) setPosts(((await res.json()) as { posts: Listed[] }).posts);
-  }, [token]);
+    const res = await fetch(`/api/admin/${kind}`, { headers: { authorization: `Bearer ${token}` } });
+    if (!res.ok) return;
+    const out = (await res.json()) as { posts: Listed[]; originalsWaiting?: Record<PostKind, number> };
+    setPosts(kind === "guides" ? [...out.posts].sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.title.localeCompare(b.title)) : out.posts);
+    setWaiting(out.originalsWaiting ?? { blog: 0, guides: 0 });
+    setReordered(false);
+  }, [token, kind]);
+
+  function move(i: number, by: -1 | 1) {
+    const next = [...posts];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    setPosts(next);
+    setReordered(true);
+  }
+
+  async function saveOrder() {
+    setBusy(true);
+    const res = await fetch("/api/admin/guides/order", {
+      method: "PUT",
+      headers: { ...auth, "content-type": "application/json" },
+      body: JSON.stringify({ slugs: posts.map((p) => p.slug) }),
+    }).catch(() => null);
+    setBusy(false);
+    const out = (await res?.json().catch(() => null)) as { deploy?: Deploy } | null;
+    setMessage(res?.ok ? deployMessage(out?.deploy ?? null, "The new order is saved.") : "The order didn't save. Please try again.");
+    void load();
+  }
+
+  async function copyOriginals() {
+    setBusy(true);
+    const res = await fetch("/api/admin/import-originals", { method: "POST", headers: auth }).catch(() => null);
+    setBusy(false);
+    const out = (await res?.json().catch(() => null)) as { copied?: Record<PostKind, number>; deploy?: Deploy; error?: string } | null;
+    if (!res?.ok || !out?.copied) return setMessage(out?.error ?? "That didn't work. Please try again.");
+    setMessage(
+      deployMessage(
+        out.deploy ?? null,
+        `Copied ${out.copied.guides} guide${out.copied.guides === 1 ? "" : "s"} and ${out.copied.blog} blog post${out.copied.blog === 1 ? "" : "s"}. You can now edit them here.`,
+      ),
+    );
+    void load();
+  }
 
   useEffect(() => {
     /* eslint-disable-next-line react-hooks/set-state-in-effect */
@@ -62,6 +124,7 @@ export function BlogAdmin({ token }: { token: string }) {
     return (
       <PostEditor
         token={token}
+        kind={kind}
         post={editing === "new" ? null : editing}
         onDone={(text) => {
           setEditing(null);
@@ -75,40 +138,82 @@ export function BlogAdmin({ token }: { token: string }) {
   }
 
   return (
-    <section aria-labelledby="blog-heading" className="grid min-w-0 gap-4">
-      <h2 id="blog-heading" className="text-2xl font-bold">
-        Blog posts
+    <section aria-labelledby={`${kind}-heading`} className="grid min-w-0 gap-4">
+      <h2 id={`${kind}-heading`} className="text-2xl font-bold">
+        {words.heading}
       </h2>
-      <p className="text-[15px] text-muted">
-        Posts written here appear on the blog alongside the existing ones. A main image is optional: posts without one are shown as
-        text only.
-      </p>
+      <p className="text-[15px] text-muted">{words.intro}</p>
+      {waiting.blog + waiting.guides > 0 && (
+        <div className="grid gap-3 rounded-[var(--radius-card)] border-[1.5px] border-line-strong bg-surface p-4 text-[15px]">
+          <p className="font-semibold">
+            ⚠ {waiting.guides > 0 ? `${waiting.guides} original guide${waiting.guides === 1 ? "" : "s"}` : ""}
+            {waiting.guides > 0 && waiting.blog > 0 ? " and " : ""}
+            {waiting.blog > 0 ? `${waiting.blog} original blog post${waiting.blog === 1 ? "" : "s"}` : ""} can&apos;t be edited here yet.
+          </p>
+          <p className="text-muted">
+            Copying them in lets you edit, reorder or unpublish them here. They stay on the site exactly as they are, at the same web
+            addresses. You only need to do this once.
+          </p>
+          {owner ? (
+            <button type="button" disabled={busy} className={`${buttonClass("primary", "sm")} justify-self-start`} onClick={() => void copyOriginals()}>
+              {busy ? "Copying…" : "Copy them in to edit here"}
+            </button>
+          ) : (
+            <p>Only the owner can copy them in.</p>
+          )}
+        </div>
+      )}
       {message && (
         <p role="status" className="rounded-[var(--radius-card)] border border-line bg-surface p-4 font-semibold">
           {message}
         </p>
       )}
       <button type="button" className={`${buttonClass("primary")} justify-self-start`} onClick={() => setEditing("new")}>
-        Write a new post
+        Write a new {words.noun}
       </button>
+      {kind === "guides" && reordered && (
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" disabled={busy} className={buttonClass("primary", "sm")} onClick={() => void saveOrder()}>
+            {busy ? "Saving…" : "Save the new order"}
+          </button>
+          <button type="button" className={buttonClass("secondary", "sm")} onClick={() => void load()}>
+            Undo the changes
+          </button>
+        </div>
+      )}
       {posts.length === 0 ? (
-        <p className="text-muted">No posts written here yet.</p>
+        <p className="text-muted">No {words.noun}s here yet.</p>
       ) : (
         <ul className="grid gap-3">
-          {posts.map((p) => (
+          {posts.map((p, i) => (
             <li key={p.slug} className="grid min-w-0 gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4 text-[15px]">
-              <p className="font-semibold">{p.title}</p>
+              <p className="font-semibold">
+                {kind === "guides" ? `${i + 1}. ` : ""}
+                {p.title}
+              </p>
               <p className="text-muted">
                 {STATE_TEXT[p.state]}
-                {p.state === "draft" ? "" : ` · ${ordinalDate(`${p.date}T12:00:00Z`, true)}`} · /blog/{p.slug}
+                {p.state === "draft" ? "" : ` · ${ordinalDate(`${p.date}T12:00:00Z`, true)}`} · {words.path}
+                {p.slug}
+                {kind === "guides" ? ` · ${services.find((s) => s.slug === p.service)?.name ?? "Staying safe"}` : ""}
                 {p.image ? " · with image" : ""}
               </p>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={buttonClass("secondary", "sm")} onClick={() => setEditing(p)}>
                   Edit
                 </button>
+                {kind === "guides" && i > 0 && (
+                  <button type="button" className={buttonClass("secondary", "sm")} onClick={() => move(i, -1)}>
+                    ↑ Move up
+                  </button>
+                )}
+                {kind === "guides" && i < posts.length - 1 && (
+                  <button type="button" className={buttonClass("secondary", "sm")} onClick={() => move(i, 1)}>
+                    ↓ Move down
+                  </button>
+                )}
                 {p.state === "published" && (
-                  <a href={`/blog/${p.slug}`} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
+                  <a href={`${words.path}${p.slug}`} target="_blank" rel="noreferrer" className={buttonClass("secondary", "sm")}>
                     View on the site
                   </a>
                 )}
@@ -117,7 +222,7 @@ export function BlogAdmin({ token }: { token: string }) {
                   className={buttonClass("secondary", "sm")}
                   onClick={async () => {
                     if (!window.confirm(`Delete "${p.title}"? This can't be undone.`)) return;
-                    const res = await fetch(`/api/admin/blog/${p.slug}`, { method: "DELETE", headers: auth });
+                    const res = await fetch(`/api/admin/${kind}/${p.slug}`, { method: "DELETE", headers: auth });
                     const body = (await res.json().catch(() => ({}))) as { deploy?: Deploy };
                     setMessage(res.ok ? deployMessage(body.deploy ?? null, `"${p.title}" has been deleted.`) : "That didn't work.");
                     void load();
@@ -134,7 +239,20 @@ export function BlogAdmin({ token }: { token: string }) {
   );
 }
 
-function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Listed | null; onDone: (m: string) => void; onCancel: () => void }) {
+function PostEditor({
+  token,
+  kind,
+  post,
+  onDone,
+  onCancel,
+}: {
+  token: string;
+  kind: PostKind;
+  post: Listed | null;
+  onDone: (m: string) => void;
+  onCancel: () => void;
+}) {
+  const words = SECTION[kind];
   const locked = !!post?.firstPublishedAt;
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post?.slug ?? "");
@@ -202,7 +320,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
     setError(null);
     setErrors({});
     const payload = { title, slug: shownSlug, summary, body, image, service: service || null, seoTitle, seoDescription, status, date };
-    const res = await fetch(post ? `/api/admin/blog/${post.slug}` : "/api/admin/blog", {
+    const res = await fetch(post ? `/api/admin/${kind}/${post.slug}` : `/api/admin/${kind}`, {
       method: post ? "PUT" : "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify(payload),
@@ -218,9 +336,9 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
     const when = ordinalDate(`${p.date}T12:00:00Z`, true);
     onDone(
       p.state === "draft"
-        ? deployMessage(post?.state === "published" ? (out.deploy ?? null) : null, post?.state === "published" ? `"${p.title}" is now a draft and has been taken off the blog.` : `"${p.title}" is saved as a draft.`)
+        ? deployMessage(post?.state === "published" ? (out.deploy ?? null) : null, post?.state === "published" ? `"${p.title}" is now a draft and has been taken off ${words.page}.` : `"${p.title}" is saved as a draft.`)
         : p.state === "scheduled"
-          ? `"${p.title}" is scheduled for ${when}. It'll appear on the blog that morning.`
+          ? `"${p.title}" is scheduled for ${when}. It'll appear on ${words.page} that morning.`
           : deployMessage(out.deploy ?? null, `"${p.title}" is published.`),
     );
   }
@@ -236,7 +354,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
   return (
     <section aria-labelledby="editor-heading" className="grid min-w-0 gap-5">
       <h2 id="editor-heading" className="text-2xl font-bold">
-        {post ? `Edit: ${post.title}` : "Write a new post"}
+        {post ? `Edit: ${post.title}` : `Write a new ${words.noun}`}
       </h2>
 
       <label className="grid gap-1.5">
@@ -248,10 +366,15 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
       <label className="grid gap-1.5">
         <span className="text-[15px] font-semibold">Web address</span>
         <span className="-mt-1 text-sm text-muted">
-          {locked ? "Fixed now the post has been published, so links to it keep working." : "Made from the title. You can change it until the post is published."}
+          {locked
+            ? `Fixed now the ${words.noun} has been published, so links to it keep working.`
+            : `Made from the title. You can change it until the ${words.noun} is published.`}
         </span>
         <span className="flex min-w-0 items-center gap-1 text-[15px]">
-          <span className="shrink-0 text-muted">{site.domain}/blog/</span>
+          <span className="shrink-0 text-muted">
+            {site.domain}
+            {words.path}
+          </span>
           <input
             className={`${field} min-h-11 min-w-0`}
             value={shownSlug}
@@ -268,7 +391,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
 
       <label className="grid gap-1.5">
         <span className="text-[15px] font-semibold">Summary</span>
-        <span className="-mt-1 text-sm text-muted">One or two sentences, shown on the blog list and under the title.</span>
+        <span className="-mt-1 text-sm text-muted">One or two sentences, shown on {words.page} and under the title.</span>
         <textarea className={`${field} min-h-[80px] py-3`} value={summary} maxLength={limits.summary} onChange={(e) => setSummary(e.target.value)} aria-invalid={errors.summary ? true : undefined} />
         {errors.summary && <span className="text-sm font-semibold">{errors.summary}</span>}
       </label>
@@ -291,7 +414,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
           </div>
         ) : (
           <>
-            <span className="-mt-1 text-sm text-muted">Shown at the top of the post and on its card. Without one, the post is shown as text only.</span>
+            <span className="-mt-1 text-sm text-muted">Shown at the top of the {words.noun} and on its card. Without one, it&apos;s shown as text only.</span>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -310,7 +433,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
 
       <div className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[15px] font-semibold">The post</span>
+          <span className="text-[15px] font-semibold">The {words.noun}</span>
           <div className="flex gap-2" role="group" aria-label="Write or preview">
             {(["write", "preview"] as const).map((v) => (
               <button
@@ -377,7 +500,7 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
               className={`${field} min-h-[360px] py-3 font-mono text-[15px] leading-relaxed`}
               value={body}
               onChange={(e) => setBody(e.target.value)}
-              aria-label="The post"
+              aria-label={`The ${words.noun}`}
               aria-invalid={errors.body ? true : undefined}
             />
             <span className="text-sm text-muted">
@@ -400,7 +523,10 @@ function PostEditor({ token, post, onDone, onCancel }: { token: string; post: Li
 
       <label className="grid gap-1.5">
         <span className="text-[15px] font-semibold">Related service (optional)</span>
-        <span className="-mt-1 text-sm text-muted">Adds a &ldquo;Find a specialist&rdquo; box at the end of the post.</span>
+        <span className="-mt-1 text-sm text-muted">
+          Adds a &ldquo;Find a specialist&rdquo; box at the end of the {words.noun}.
+          {kind === "guides" ? " It also decides which section of the Guides page it's listed in; without one, it's under \u201cStaying safe\u201d." : ""}
+        </span>
         <select className={`${field} min-h-11`} value={service} onChange={(e) => setService(e.target.value)}>
           <option value="">None</option>
           {services.map((s) => (

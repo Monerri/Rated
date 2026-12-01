@@ -4,10 +4,10 @@ import { recordStore } from "@/lib/records";
 import { limits, slugify } from "@/lib/blog-shared";
 
 export { limits, slugify };
-import type { AdminRole, BlogPost } from "@/lib/types";
+import type { AdminRole, BlogPost, PostKind } from "@/lib/types";
 
 /**
- * Blog posts written on /admin. They're stored in D1, and published posts
+ * Blog posts and guides written on /admin (the same code serves both). They're stored in D1, and published posts
  * are built into the site as static pages: publishing starts a new deploy
  * (GitHub Actions), whose build fetches /api/blog/published. The daily
  * deploy at 00:05 publishes scheduled posts on their date.
@@ -35,7 +35,11 @@ export type PostInput = {
   seoDescription?: unknown;
   status?: unknown;
   date?: unknown;
+  order?: unknown;
 };
+
+/** Words for messages, by section. */
+export const nouns: Record<PostKind, string> = { blog: "post", guides: "guide" };
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\r\n/g, "\n").slice(0, max) : "");
 const line = (v: unknown, max: number) => text(v, max).replace(/\s+/g, " ");
@@ -47,9 +51,11 @@ const line = (v: unknown, max: number) => text(v, max).replace(/\s+/g, " ");
  */
 export function validatePost(
   input: PostInput,
-  opts: { existing: BlogPost | null; takenSlugs: string[]; role: AdminRole; now?: Date },
+  opts: { existing: BlogPost | null; takenSlugs: string[]; role: AdminRole; now?: Date; kind?: PostKind; nextOrder?: number },
 ): { ok: true; post: BlogPost } | { ok: false; errors: Record<string, string> } {
   const now = opts.now ?? new Date();
+  const kind = opts.kind ?? "blog";
+  const noun = nouns[kind];
   const errors: Record<string, string> = {};
   const title = line(input.title, limits.title);
   const summary = line(input.summary, limits.summary);
@@ -72,13 +78,13 @@ export function validatePost(
     }
   }
 
-  if (!title) errors.title = "Give the post a title.";
+  if (!title) errors.title = `Give the ${noun} a title.`;
   if (!slug) errors.slug = "Enter a web address, using letters, numbers and hyphens.";
-  else if (opts.takenSlugs.includes(slug) && slug !== opts.existing?.slug) errors.slug = "Another post already uses this web address. Please change it.";
-  if (!summary) errors.summary = "Write a sentence or two summing up the post.";
-  if (status === "published" && body.length < 50) errors.body = "Write the post before publishing it.";
+  else if (opts.takenSlugs.includes(slug) && slug !== opts.existing?.slug) errors.slug = `Another ${noun} already uses this web address. Please change it.`;
+  if (!summary) errors.summary = `Write a sentence or two summing up the ${noun}.`;
+  if (status === "published" && body.length < 50) errors.body = `Write the ${noun} before publishing it.`;
   // Every image in the post needs a description too.
-  if (/!\[\s*\]\(/.test(body)) errors.body = "Every image in the post needs a description. Add it between the square brackets.";
+  if (/!\[\s*\]\(/.test(body)) errors.body = `Every image in the ${noun} needs a description. Add it between the square brackets.`;
 
   if (Object.keys(errors).length) return { ok: false, errors };
   const stamp = now.toISOString();
@@ -100,6 +106,10 @@ export function validatePost(
       createdBy: opts.existing?.createdBy ?? opts.role,
       updatedAt: stamp,
       updatedBy: opts.role,
+      ...(kind === "guides"
+        ? { order: typeof input.order === "number" && Number.isInteger(input.order) && input.order > 0 ? input.order : (opts.existing?.order ?? opts.nextOrder ?? 100) }
+        : {}),
+      ...(opts.existing?.importedAt ? { importedAt: opts.existing.importedAt } : {}),
     },
   };
 }
@@ -136,7 +146,78 @@ export async function triggerDeploy(): Promise<"started" | "not_configured" | "f
   }
 }
 
-/** Live posts, for the build (GET /api/blog/published). */
-export async function livePosts(now = new Date()): Promise<BlogPost[]> {
-  return (await recordStore.listBlogPosts()).filter((p) => isLive(p, now));
+/**
+ * What the build needs (GET /api/blog/published and /api/guides/published):
+ * the live posts, and the web addresses of original Markdown files that have
+ * been copied to /admin, so the file versions stay hidden even while the
+ * copy is a draft. Those addresses were already public.
+ */
+export async function publishedFeed(kind: PostKind, now = new Date()): Promise<{ posts: BlogPost[]; replaces: string[] }> {
+  const all = await recordStore.listBlogPosts(kind);
+  return { posts: all.filter((p) => isLive(p, now)), replaces: all.filter((p) => p.importedAt).map((p) => p.slug) };
+}
+
+/** Live posts in a section. */
+export async function livePosts(kind: PostKind = "blog", now = new Date()): Promise<BlogPost[]> {
+  return (await publishedFeed(kind, now)).posts;
+}
+
+/** An original Markdown blog post or guide, as bundled at build time (next.config.ts). */
+export interface Original {
+  slug: string;
+  title: string;
+  description: string;
+  date: string;
+  updated: string | null;
+  service: string | null;
+  order: number | null;
+  body: string;
+}
+
+/** An original Markdown file as a post on /admin: published, with its dates kept. */
+export function originalToPost(o: Original, kind: PostKind, role: AdminRole, now = new Date()): BlogPost {
+  const stamp = now.toISOString();
+  return {
+    slug: o.slug,
+    title: o.title,
+    summary: o.description,
+    body: o.body.trim(),
+    image: null,
+    service: o.service && getService(o.service) ? o.service : null,
+    seoTitle: null,
+    seoDescription: null,
+    status: "published",
+    date: o.date,
+    firstPublishedAt: `${o.date}T00:00:00.000Z`,
+    createdAt: stamp,
+    createdBy: role,
+    // Keeps "Updated" on the page as it was.
+    updatedAt: `${o.updated ?? o.date}T00:00:00.000Z`,
+    updatedBy: role,
+    ...(kind === "guides" ? { order: o.order ?? 100 } : {}),
+    importedAt: stamp,
+  };
+}
+
+/**
+ * Copies the original Markdown files into /admin, so they can be edited
+ * there. Skips any already copied (or whose web address is taken), so it's
+ * safe to run twice.
+ */
+export async function importOriginals(originals: Record<PostKind, Original[]>, role: AdminRole, now = new Date()): Promise<Record<PostKind, number>> {
+  const counts: Record<PostKind, number> = { blog: 0, guides: 0 };
+  for (const kind of ["blog", "guides"] as const) {
+    const existing = new Set((await recordStore.listBlogPosts(kind)).map((p) => p.slug));
+    for (const o of originals[kind]) {
+      if (existing.has(o.slug)) continue;
+      await recordStore.saveBlogPost(originalToPost(o, kind, role, now), kind);
+      counts[kind]++;
+    }
+  }
+  return counts;
+}
+
+/** The next guide position: after every guide, copied or not. */
+export function nextOrder(posts: BlogPost[], originals: Original[]): number {
+  return Math.max(0, ...posts.map((p) => p.order ?? 0), ...originals.map((o) => o.order ?? 0)) + 1;
 }

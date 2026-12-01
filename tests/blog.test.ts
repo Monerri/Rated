@@ -68,7 +68,7 @@ test("the build only gets live posts", async () => {
   await save({ title: "Live one" });
   await save({ title: "Scheduled one", date: "2099-01-01" });
   await save({ title: "Draft one", status: "draft" });
-  assert.deepEqual((await livePosts(now)).map((p) => p.slug), ["live-one"]);
+  assert.deepEqual((await livePosts("blog", now)).map((p) => p.slug), ["live-one"]);
 });
 
 test("formatting is safe: no raw HTML, unsafe links or outside images", () => {

@@ -493,10 +493,13 @@ export interface BlogImageMeta {
   height: number;
 }
 
+/** Which section a post written on /admin belongs to: the blog or the guides. */
+export type PostKind = "blog" | "guides";
+
 /**
- * A blog post written on /admin (posts can also be Markdown files in
- * content/blog). Stored in D1; published posts are built into the site as
- * static pages (see lib/blog.ts and scripts/fetch-blog-posts.mjs).
+ * A blog post or guide written on /admin. Stored in D1; published ones are
+ * built into the site as static pages (see lib/blog.ts and
+ * scripts/fetch-blog-posts.mjs). Guides also have an `order`.
  */
 export interface BlogPost {
   slug: string;
@@ -520,4 +523,8 @@ export interface BlogPost {
   createdBy: AdminRole;
   updatedAt: string;
   updatedBy: AdminRole;
+  /** Guides only: position on the Guides page and home page (lower first). */
+  order?: number;
+  /** Set when the post was copied from an original Markdown file in content/, which it then replaces. */
+  importedAt?: string | null;
 }

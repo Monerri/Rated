@@ -9,6 +9,7 @@ import type {
   MissedLead,
   BlogImageMeta,
   BlogPost,
+  PostKind,
   ReferralAward,
   ReferralConfirmation,
   SavedProgress,
@@ -95,10 +96,11 @@ export interface RecordStore {
   getReferralAward(applicationId: string): Promise<ReferralAward | null>;
   listReferralAwards(): Promise<ReferralAward[]>;
 
-  saveBlogPost(post: BlogPost): Promise<void>;
-  getBlogPost(slug: string): Promise<BlogPost | null>;
-  listBlogPosts(): Promise<BlogPost[]>;
-  deleteBlogPost(slug: string): Promise<void>;
+  /** Blog posts and guides written on /admin. `kind` defaults to the blog. */
+  saveBlogPost(post: BlogPost, kind?: PostKind): Promise<void>;
+  getBlogPost(slug: string, kind?: PostKind): Promise<BlogPost | null>;
+  listBlogPosts(kind?: PostKind): Promise<BlogPost[]>;
+  deleteBlogPost(slug: string, kind?: PostKind): Promise<void>;
   /** Stores an image (base64) for blog posts. */
   saveBlogImage(meta: BlogImageMeta & { contentType: string; base64: string; createdAt: string }): Promise<void>;
   getBlogImage(id: string): Promise<(BlogImageMeta & { contentType: string; base64: string }) | null>;
@@ -124,6 +126,7 @@ interface Memory {
   referralConfirmations?: Map<string, ReferralConfirmation>;
   referralAwards?: Map<string, ReferralAward>;
   blogPosts?: Map<string, BlogPost>;
+  guidePosts?: Map<string, BlogPost>;
   blogImages?: Map<string, BlogImageMeta & { contentType: string; base64: string }>;
 }
 
@@ -140,6 +143,14 @@ const memory: Memory = (g.__vnMemory ??= {
   feedback: new Map(),
   switches: [],
 });
+
+/** In-memory posts for one section (local preview and tests). */
+function postMap(kind: PostKind): Map<string, BlogPost> {
+  return kind === "guides" ? (memory.guidePosts ??= new Map()) : (memory.blogPosts ??= new Map());
+}
+
+/** D1 tables for posts, by section. Fixed names only, never from input. */
+const postTable: Record<PostKind, string> = { blog: "blog_posts", guides: "guide_posts" };
 
 function log(label: string, record: object) {
   console.info(`[prototype] ${label} (in memory only)`, JSON.stringify(record, redact, 2));
@@ -285,17 +296,17 @@ const prototypeStore: RecordStore = {
   async listReferralAwards() {
     return [...(memory.referralAwards ?? new Map()).values()];
   },
-  async saveBlogPost(post) {
-    (memory.blogPosts ??= new Map()).set(post.slug, post);
+  async saveBlogPost(post, kind = "blog") {
+    postMap(kind).set(post.slug, post);
   },
-  async getBlogPost(slug) {
-    return memory.blogPosts?.get(slug) ?? null;
+  async getBlogPost(slug, kind = "blog") {
+    return postMap(kind).get(slug) ?? null;
   },
-  async listBlogPosts() {
-    return [...(memory.blogPosts ?? new Map()).values()].sort((a, b) => b.date.localeCompare(a.date));
+  async listBlogPosts(kind = "blog") {
+    return [...postMap(kind).values()].sort((a, b) => b.date.localeCompare(a.date));
   },
-  async deleteBlogPost(slug) {
-    memory.blogPosts?.delete(slug);
+  async deleteBlogPost(slug, kind = "blog") {
+    postMap(kind).delete(slug);
   },
   async saveBlogImage(img) {
     const { createdAt: _createdAt, ...rest } = img;
@@ -343,6 +354,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS referral_awards (application_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
   // Blog posts written on /admin (December 2026), and their images as base64. Published content, kept until deleted.
   "CREATE TABLE IF NOT EXISTS blog_posts (slug TEXT PRIMARY KEY, date TEXT NOT NULL, data TEXT NOT NULL)",
+  // Guides written on /admin (December 2026), the same shape as blog posts.
+  "CREATE TABLE IF NOT EXISTS guide_posts (slug TEXT PRIMARY KEY, date TEXT NOT NULL, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS blog_images (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, content_type TEXT NOT NULL, meta TEXT NOT NULL, data TEXT NOT NULL)",
 ];
 
@@ -647,16 +660,16 @@ function d1Queries(db: D1): RecordStore {
       }
     },
     getReferralAward: (id) => one<ReferralAward>("SELECT data FROM referral_awards WHERE application_id = ?", id),
-    async saveBlogPost(post) {
-      await db.prepare("INSERT OR REPLACE INTO blog_posts (slug, date, data) VALUES (?, ?, ?)").bind(post.slug, post.date, JSON.stringify(post)).run();
+    async saveBlogPost(post, kind = "blog") {
+      await db.prepare(`INSERT OR REPLACE INTO ${postTable[kind]} (slug, date, data) VALUES (?, ?, ?)`).bind(post.slug, post.date, JSON.stringify(post)).run();
     },
-    getBlogPost: (slug) => one<BlogPost>("SELECT data FROM blog_posts WHERE slug = ?", slug),
-    async listBlogPosts() {
-      const { results } = await db.prepare("SELECT data FROM blog_posts ORDER BY date DESC").all<{ data: string }>();
+    getBlogPost: (slug, kind = "blog") => one<BlogPost>(`SELECT data FROM ${postTable[kind]} WHERE slug = ?`, slug),
+    async listBlogPosts(kind = "blog") {
+      const { results } = await db.prepare(`SELECT data FROM ${postTable[kind]} ORDER BY date DESC`).all<{ data: string }>();
       return results.map((row) => JSON.parse(row.data) as BlogPost);
     },
-    async deleteBlogPost(slug) {
-      await db.prepare("DELETE FROM blog_posts WHERE slug = ?").bind(slug).run();
+    async deleteBlogPost(slug, kind = "blog") {
+      await db.prepare(`DELETE FROM ${postTable[kind]} WHERE slug = ?`).bind(slug).run();
     },
     async saveBlogImage(img) {
       const meta: BlogImageMeta = { id: img.id, ext: img.ext, width: img.width, height: img.height };
@@ -722,10 +735,10 @@ export const recordStore: RecordStore = {
   claimReferralAward: (a, lines) => currentStore().claimReferralAward(a, lines),
   getReferralAward: (id) => currentStore().getReferralAward(id),
   listReferralAwards: () => currentStore().listReferralAwards(),
-  saveBlogPost: (p) => currentStore().saveBlogPost(p),
-  getBlogPost: (s) => currentStore().getBlogPost(s),
-  listBlogPosts: () => currentStore().listBlogPosts(),
-  deleteBlogPost: (s) => currentStore().deleteBlogPost(s),
+  saveBlogPost: (p, k) => currentStore().saveBlogPost(p, k),
+  getBlogPost: (s, k) => currentStore().getBlogPost(s, k),
+  listBlogPosts: (k) => currentStore().listBlogPosts(k),
+  deleteBlogPost: (s, k) => currentStore().deleteBlogPost(s, k),
   saveBlogImage: (i) => currentStore().saveBlogImage(i),
   getBlogImage: (id) => currentStore().getBlogImage(id),
 };

@@ -2,7 +2,7 @@
 title: Terms of use
 description: The terms that apply when you use the {{name}} website and service.
 date: 2026-10-08
-updated: 2026-10-16
+updated: 2026-12-01
 ---
 
 These terms apply when you use the {{name}} website and our service. Please read them alongside our [privacy notice](/privacy).
@@ -27,9 +27,9 @@ We tell you who your specialists are before passing your details to them. If you
 
 ## 4. Our checks
 
-Every specialist we introduce has passed the checks described on our [How we check](/how-we-check) page. When we introduce them, we show you the evidence and when the checks were last confirmed.
+Every specialist we introduce has passed the checks described on our [How we check](/how-we-check) page. When we introduce them, we show you which checks they've passed and when the checks were last confirmed.
 
-Our checks are a snapshot based on information available to us at the time. They help you start with a properly set-up business, but they **don't guarantee** the quality, price, timing or outcome of any work. We recommend you get quotes and specifications in writing, check what any guarantee covers, and read recent reviews.
+Our checks are a snapshot based on information available to us at the time. They help you start with a properly set-up business, but they **don't guarantee** the quality, price, timing or outcome of any work. We recommend you get quotes and specifications in writing, ask the specialist for a copy of any guarantee and check what it covers, and read recent reviews.
 
 ## 5. Your agreement is with the specialist
 

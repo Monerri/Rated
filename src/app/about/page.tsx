@@ -23,7 +23,7 @@ const principles = [
     body: "You decide whether to hear from one, two or three specialists. Never more, and never a list of companies competing for your attention.",
   },
   {
-    title: "Show the evidence",
+    title: "Show you the checks",
     body: "When we introduce a specialist, we show you their checks and the date they were last confirmed.",
   },
   {

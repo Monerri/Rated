@@ -26,7 +26,7 @@ Every specialist we recommend has passed our required checks:
 
 Specialists who also have their identity confirmed, an insurance-backed guarantee and the right trade scheme registration, where the work needs them, show the {{name}} Verified badge.
 
-We show you the evidence for each specialist we introduce, along with the date the checks were last confirmed. You can read more on [how we check specialists](/how-we-check).
+For each specialist we introduce, we show you which checks they've passed and the date the checks were last confirmed. You can read more on [how we check specialists](/how-we-check).
 
 ## What you can expect from us
 

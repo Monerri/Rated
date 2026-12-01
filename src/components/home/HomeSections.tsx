@@ -53,7 +53,7 @@ export function ChecksSection() {
       id="checks"
       eyebrow="How we check specialists"
       title="Checked before we recommend anyone"
-      intro="Every specialist we introduce has passed our required checks. Those who pass every check show the Vetted North Verified badge. We show you the evidence and when it was last confirmed."
+      intro="Every specialist we introduce has passed our required checks. Those who pass every check show the Vetted North Verified badge. We show you which checks they've passed and when they were last confirmed."
     >
       <div className={photos.homeChecks.src ? "grid items-center gap-8 lg:grid-cols-[0.9fr_1.1fr]" : "grid"}>
         <Photo photo={photos.homeChecks} />

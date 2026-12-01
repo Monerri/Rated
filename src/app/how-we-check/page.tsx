@@ -69,7 +69,7 @@ export default function HowWeCheckPage() {
             </h1>
             <p className="text-lg text-muted sm:text-xl">
               Every specialist we recommend has passed our required checks. Those who pass every one of our checks show
-              the {verifiedBadge.name} badge. We show you the evidence and the date the checks were last confirmed, so you
+              the {verifiedBadge.name} badge. We show you which checks each specialist has passed and the date they were last confirmed, so you
               can see for yourself.
             </p>
             <p className="font-mono text-sm text-muted">

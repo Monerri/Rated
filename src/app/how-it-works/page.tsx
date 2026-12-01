@@ -108,7 +108,7 @@ export default function HowItWorksPage() {
           </ul>
           <p className="text-muted">
             We don&apos;t publish a list of companies. Instead, once you&apos;ve told us about your project, we show you exactly
-            who we&apos;re introducing, with the evidence for each check, before anyone contacts you.
+            who we&apos;re introducing, with the checks they&apos;ve passed, before anyone contacts you.
           </p>
         </div>
         <div className="mx-auto w-full max-w-md">

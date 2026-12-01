@@ -13,17 +13,20 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
   const p = getArticle("blog", (await params).slug);
   if (!p) return {};
+  const title = p.seoTitle ?? p.title;
+  const description = p.seoDescription ?? p.description;
   return {
-    title: p.title,
-    description: p.description,
+    title,
+    description,
     alternates: { canonical: `/blog/${p.slug}` },
     openGraph: {
       type: "article",
-      title: p.title,
-      description: p.description,
+      title,
+      description,
       url: `/blog/${p.slug}`,
       publishedTime: p.date,
       modifiedTime: p.updated ?? p.date,
+      ...(p.image ? { images: [{ url: p.image.src, alt: p.image.alt, width: p.image.width || undefined, height: p.image.height || undefined }] } : {}),
     },
   };
 }

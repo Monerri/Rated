@@ -44,3 +44,8 @@ next-env.d.ts
 .open-next
 .wrangler
 .dev.vars
+
+# generated at build time (next.config.ts, scripts/fetch-blog-posts.mjs)
+/src/generated/
+/content/blog-db.json
+/public/blog-images/

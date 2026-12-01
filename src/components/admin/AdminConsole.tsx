@@ -6,6 +6,7 @@ import { FormError, TextField } from "@/components/ui/Form";
 import type { LedgerEntry } from "@/lib/types";
 import { bonusCreditsFor, formatCredits, formatPounds } from "@/lib/credits";
 import { AdminOnboarding } from "@/components/admin/AdminOnboarding";
+import { BlogAdmin } from "@/components/admin/BlogAdmin";
 import { launch } from "@/config/launch";
 import { AdminCoverage } from "@/components/admin/AdminCoverage";
 
@@ -83,7 +84,7 @@ export function AdminConsole() {
   const [token, setToken] = useState("");
   const [draftToken, setDraftToken] = useState("");
   const [data, setData] = useState<{ role: "owner" | "assistant"; suppliers: Supplier[]; entries: LedgerEntry[] } | null>(null);
-  const [tab, setTab] = useState<"onboarding" | "accounts" | "coverage" | "feedback">("onboarding");
+  const [tab, setTab] = useState<"onboarding" | "accounts" | "coverage" | "feedback" | "blog">("onboarding");
   const [feedback, setFeedback] = useState<FeedbackRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -212,6 +213,7 @@ export function AdminConsole() {
     { id: "accounts", label: "Accounts and top-ups" },
     { id: "coverage", label: "Coverage" },
     { id: "feedback", label: "Feedback" },
+    { id: "blog", label: "Blog" },
   ] as const;
 
   return (
@@ -252,6 +254,8 @@ export function AdminConsole() {
       {tab === "onboarding" && <AdminOnboarding token={token} owner={owner} onChanged={() => void load(token)} />}
 
       {tab === "coverage" && <AdminCoverage token={token} />}
+
+      {tab === "blog" && <BlogAdmin token={token} />}
 
       {tab === "accounts" && (
       <div className="grid min-w-0 gap-10">

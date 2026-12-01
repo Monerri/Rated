@@ -22,6 +22,7 @@ export async function ArticleView({ article, related }: { article: Article; rela
     author: { "@type": "Organization", name: site.name },
     publisher: { "@type": "Organization", name: site.name, url: site.url },
     mainEntityOfPage: url,
+    ...(article.image ? { image: `${site.url}${article.image.src}` } : {}),
   };
 
   return (
@@ -42,6 +43,20 @@ export async function ArticleView({ article, related }: { article: Article; rela
           {article.updated ? ` · Updated ${formatDate(article.updated)}` : ""}
         </p>
       </header>
+
+      {article.image && (
+        <figure className="-mx-4 sm:mx-0">
+          {/* Plain <img>: the site is served from Cloudflare without Next's image optimiser. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={article.image.src}
+            alt={article.image.alt}
+            width={article.image.width || undefined}
+            height={article.image.height || undefined}
+            className="h-auto w-full sm:rounded-[var(--radius-card)]"
+          />
+        </figure>
+      )}
 
       <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: article.html }} />
 

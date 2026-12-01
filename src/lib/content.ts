@@ -4,11 +4,15 @@ import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
 import { fillPlaceholders, site } from "@/config/site";
+import { renderPostMarkdown, wordCount } from "@/lib/markdown";
+import type { BlogPost } from "@/lib/types";
 
 /**
  * Guides and blog posts are Markdown files in /content. Adding a file adds a
  * page. Posts dated in the future stay hidden until that date, so a week of
- * posts can be committed at once and appear one a day. Server only.
+ * posts can be committed at once and appear one a day. Blog posts written on
+ * /admin are added from content/blog-db.json, which the deploy fetches before
+ * building (scripts/fetch-blog-posts.mjs). Server only, and read at build time.
  */
 
 export type Collection = "guides" | "blog" | "legal";
@@ -30,6 +34,11 @@ export interface Article {
   /** Display order for guides (lower first). */
   order: number;
   html: string;
+  /** Main image, if any (blog posts written on /admin). */
+  image: { src: string; alt: string; width: number; height: number } | null;
+  /** Search engine overrides, if any. */
+  seoTitle: string | null;
+  seoDescription: string | null;
 }
 
 const ROOT = path.join(process.cwd(), "content");
@@ -63,7 +72,34 @@ function readArticle(collection: Collection, file: string): Article {
     readingMinutes: Math.max(1, Math.round(words / 220)),
     order: typeof data.order === "number" ? data.order : 100,
     html: marked.parse(content, { async: false }),
+    image: null,
+    seoTitle: null,
+    seoDescription: null,
   };
+}
+
+/** Blog posts written on /admin, as fetched before the build. */
+function adminPosts(): Article[] {
+  const file = path.join(ROOT, "blog-db.json");
+  if (!fs.existsSync(file)) return [];
+  const { posts } = JSON.parse(fs.readFileSync(file, "utf8")) as { posts: BlogPost[] };
+  return posts.map((p) => ({
+    collection: "blog" as const,
+    slug: p.slug,
+    title: p.title,
+    description: p.summary,
+    date: p.date,
+    updated: p.firstPublishedAt && p.updatedAt.slice(0, 10) > p.date ? p.updatedAt.slice(0, 10) : null,
+    service: p.service,
+    tags: [],
+    author: `The ${site.name} team`,
+    readingMinutes: Math.max(1, Math.round(wordCount(p.body) / 220)),
+    order: 100,
+    html: renderPostMarkdown(p.body),
+    image: p.image ? { src: `/blog-images/${p.image.id}.${p.image.ext}`, alt: p.image.alt, width: p.image.width, height: p.image.height } : null,
+    seoTitle: p.seoTitle,
+    seoDescription: p.seoDescription,
+  }));
 }
 
 function isPublished(a: Article, now: Date): boolean {
@@ -74,11 +110,13 @@ function isPublished(a: Article, now: Date): boolean {
 export function getArticles(collection: Collection, now = new Date()): Article[] {
   const dir = path.join(ROOT, collection);
   if (!fs.existsSync(dir)) return [];
-  const all = fs
+  const files = fs
     .readdirSync(dir)
     .filter((f) => f.endsWith(".md") && !f.startsWith("_"))
-    .map((f) => readArticle(collection, f))
-    .filter((a) => isPublished(a, now));
+    .map((f) => readArticle(collection, f));
+  // A Markdown file wins if a web address is ever used twice.
+  const fromAdmin = collection === "blog" ? adminPosts().filter((p) => !files.some((f) => f.slug === p.slug)) : [];
+  const all = [...files, ...fromAdmin].filter((a) => isPublished(a, now));
   return collection === "guides"
     ? all.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
     : all.sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title));

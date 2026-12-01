@@ -7,6 +7,8 @@ import type {
   LedgerEntry,
   ListingSwitch,
   MissedLead,
+  BlogImageMeta,
+  BlogPost,
   ReferralAward,
   ReferralConfirmation,
   SavedProgress,
@@ -92,6 +94,14 @@ export interface RecordStore {
   claimReferralAward(award: ReferralAward, lines: LedgerEntry[]): Promise<boolean>;
   getReferralAward(applicationId: string): Promise<ReferralAward | null>;
   listReferralAwards(): Promise<ReferralAward[]>;
+
+  saveBlogPost(post: BlogPost): Promise<void>;
+  getBlogPost(slug: string): Promise<BlogPost | null>;
+  listBlogPosts(): Promise<BlogPost[]>;
+  deleteBlogPost(slug: string): Promise<void>;
+  /** Stores an image (base64) for blog posts. */
+  saveBlogImage(meta: BlogImageMeta & { contentType: string; base64: string; createdAt: string }): Promise<void>;
+  getBlogImage(id: string): Promise<(BlogImageMeta & { contentType: string; base64: string }) | null>;
 }
 
 /**
@@ -113,6 +123,8 @@ interface Memory {
   switches: ListingSwitch[];
   referralConfirmations?: Map<string, ReferralConfirmation>;
   referralAwards?: Map<string, ReferralAward>;
+  blogPosts?: Map<string, BlogPost>;
+  blogImages?: Map<string, BlogImageMeta & { contentType: string; base64: string }>;
 }
 
 const g = globalThis as typeof globalThis & { __vnMemory?: Memory };
@@ -273,6 +285,26 @@ const prototypeStore: RecordStore = {
   async listReferralAwards() {
     return [...(memory.referralAwards ?? new Map()).values()];
   },
+  async saveBlogPost(post) {
+    (memory.blogPosts ??= new Map()).set(post.slug, post);
+  },
+  async getBlogPost(slug) {
+    return memory.blogPosts?.get(slug) ?? null;
+  },
+  async listBlogPosts() {
+    return [...(memory.blogPosts ?? new Map()).values()].sort((a, b) => b.date.localeCompare(a.date));
+  },
+  async deleteBlogPost(slug) {
+    memory.blogPosts?.delete(slug);
+  },
+  async saveBlogImage(img) {
+    const { createdAt: _createdAt, ...rest } = img;
+    void _createdAt;
+    (memory.blogImages ??= new Map()).set(img.id, rest);
+  },
+  async getBlogImage(id) {
+    return memory.blogImages?.get(id) ?? null;
+  },
 };
 
 /**
@@ -309,6 +341,9 @@ const SCHEMA = [
   // Kept like the ledger, as the record of why referral credits were given.
   "CREATE TABLE IF NOT EXISTS referral_confirmations (application_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS referral_awards (application_id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL)",
+  // Blog posts written on /admin (December 2026), and their images as base64. Published content, kept until deleted.
+  "CREATE TABLE IF NOT EXISTS blog_posts (slug TEXT PRIMARY KEY, date TEXT NOT NULL, data TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS blog_images (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, content_type TEXT NOT NULL, meta TEXT NOT NULL, data TEXT NOT NULL)",
 ];
 
 /**
@@ -612,6 +647,31 @@ function d1Queries(db: D1): RecordStore {
       }
     },
     getReferralAward: (id) => one<ReferralAward>("SELECT data FROM referral_awards WHERE application_id = ?", id),
+    async saveBlogPost(post) {
+      await db.prepare("INSERT OR REPLACE INTO blog_posts (slug, date, data) VALUES (?, ?, ?)").bind(post.slug, post.date, JSON.stringify(post)).run();
+    },
+    getBlogPost: (slug) => one<BlogPost>("SELECT data FROM blog_posts WHERE slug = ?", slug),
+    async listBlogPosts() {
+      const { results } = await db.prepare("SELECT data FROM blog_posts ORDER BY date DESC").all<{ data: string }>();
+      return results.map((row) => JSON.parse(row.data) as BlogPost);
+    },
+    async deleteBlogPost(slug) {
+      await db.prepare("DELETE FROM blog_posts WHERE slug = ?").bind(slug).run();
+    },
+    async saveBlogImage(img) {
+      const meta: BlogImageMeta = { id: img.id, ext: img.ext, width: img.width, height: img.height };
+      await db
+        .prepare("INSERT INTO blog_images (id, created_at, content_type, meta, data) VALUES (?, ?, ?, ?, ?)")
+        .bind(img.id, img.createdAt, img.contentType, JSON.stringify(meta), img.base64)
+        .run();
+    },
+    async getBlogImage(id) {
+      const row = await db
+        .prepare("SELECT content_type, meta, data FROM blog_images WHERE id = ?")
+        .bind(id)
+        .first<{ content_type: string; meta: string; data: string }>();
+      return row ? { ...(JSON.parse(row.meta) as BlogImageMeta), contentType: row.content_type, base64: row.data } : null;
+    },
     async listReferralAwards() {
       const { results } = await db.prepare("SELECT data FROM referral_awards ORDER BY created_at DESC").all<{ data: string }>();
       return results.map((row) => JSON.parse(row.data) as ReferralAward);
@@ -662,4 +722,10 @@ export const recordStore: RecordStore = {
   claimReferralAward: (a, lines) => currentStore().claimReferralAward(a, lines),
   getReferralAward: (id) => currentStore().getReferralAward(id),
   listReferralAwards: () => currentStore().listReferralAwards(),
+  saveBlogPost: (p) => currentStore().saveBlogPost(p),
+  getBlogPost: (s) => currentStore().getBlogPost(s),
+  listBlogPosts: () => currentStore().listBlogPosts(),
+  deleteBlogPost: (s) => currentStore().deleteBlogPost(s),
+  saveBlogImage: (i) => currentStore().saveBlogImage(i),
+  getBlogImage: (id) => currentStore().getBlogImage(id),
 };

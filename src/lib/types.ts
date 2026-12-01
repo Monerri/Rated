@@ -483,3 +483,41 @@ export interface Guarantee {
   /** What it covers and any conditions, as the business words it. Empty only on records converted from a single number of years. */
   description: string;
 }
+
+/** An image uploaded on /admin for a blog post. Resized in the browser before upload. */
+export interface BlogImageMeta {
+  id: string;
+  /** File extension the image is published with, from its type. */
+  ext: "jpg" | "png" | "webp";
+  width: number;
+  height: number;
+}
+
+/**
+ * A blog post written on /admin (posts can also be Markdown files in
+ * content/blog). Stored in D1; published posts are built into the site as
+ * static pages (see lib/blog.ts and scripts/fetch-blog-posts.mjs).
+ */
+export interface BlogPost {
+  slug: string;
+  title: string;
+  /** One or two sentences for the blog list and search results. */
+  summary: string;
+  /** The post, in Markdown (written with the editor's buttons). */
+  body: string;
+  /** The main image, if any, with its description for screen readers and search engines. */
+  image: (BlogImageMeta & { alt: string }) | null;
+  service: string | null;
+  /** Optional overrides for search engines. */
+  seoTitle: string | null;
+  seoDescription: string | null;
+  status: "draft" | "published";
+  /** The day it goes (or went) live, YYYY-MM-DD. A published post with a later date is scheduled. */
+  date: string;
+  /** Set the first time it's published. The web address can't change after that. */
+  firstPublishedAt: string | null;
+  createdAt: string;
+  createdBy: AdminRole;
+  updatedAt: string;
+  updatedBy: AdminRole;
+}

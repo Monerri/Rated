@@ -2,7 +2,16 @@
 
 Guides live in `content/guides/` and blog posts in `content/blog/`. Each article is one Markdown file. The file name becomes the web address, so `content/blog/winter-draughts.md` is published at `/blog/winter-draughts`.
 
-## Adding a blog post
+## Writing a blog post on /admin (the easy way)
+
+1. Sign in at /admin and open the **Blog** tab.
+2. Click **Write a new post**. Add a title, a short summary and the post, using the buttons for headings, bold, lists, links and images. Check it in **Preview**: it looks exactly as it will on the site.
+3. A main image is optional. If you add one, describe it in a few words. Posts without one are shown as text only.
+4. Click **Publish**, or pick a later date to schedule it.
+
+Publishing starts a site update, and the post is live in about 5 minutes. (This needs the `GITHUB_DEPLOY_TOKEN` secret in Cloudflare. Without it, posts appear at the nightly update just after midnight.) Scheduled posts appear on their date with the nightly update. You can edit, unpublish or delete a post at any time. Its web address is fixed once it's been published.
+
+## Adding a blog post as a file
 
 1. Copy `content/blog/_TEMPLATE.md` and rename it.
 2. Fill in `title`, `description` and `date`, then write the post.

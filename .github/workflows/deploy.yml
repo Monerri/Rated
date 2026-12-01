@@ -4,9 +4,11 @@ on:
   push:
     branches: [main]
   # Daily at 00:05 UTC, so blog posts scheduled for today are published
+  # (both Markdown files and posts scheduled on /admin)
   # and specialists whose checks have lapsed drop off.
   schedule:
     - cron: "5 0 * * *"
+  # Also started from /admin when a blog post is published (GITHUB_DEPLOY_TOKEN).
   workflow_dispatch:
 
 concurrency:
@@ -29,6 +31,11 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+      - name: Fetch blog posts published on /admin
+        run: node scripts/fetch-blog-posts.mjs
+        env:
+          SITE_URL: https://vettednorth.com
 
       - name: Build for Cloudflare
         run: npx opennextjs-cloudflare build

@@ -70,3 +70,14 @@ test("guides written on /admin follow their order", () => {
   fs.writeFileSync(guidesFile, JSON.stringify({ posts: [first], replaces: [] }));
   assert.equal(getArticles("guides", now)[0].slug, "first-guide");
 });
+
+test("byline and last reviewed date are saved and reach the page data", () => {
+  const r = validatePost(input({ byline: true, reviewedOn: "2026-12-03" }), opts());
+  assert.ok(r.ok && r.post.byline === true && r.post.reviewedOn === "2026-12-03");
+  const plain = validatePost(input({ reviewedOn: "3rd December" }), opts());
+  assert.ok(plain.ok && plain.post.byline === false && plain.post.reviewedOn === null, "off unless ticked; bad dates ignored");
+  fs.writeFileSync(guidesFile, JSON.stringify({ posts: [(r as { post: BlogPost }).post], replaces: [] }));
+  const g = getArticles("guides", now)[0];
+  assert.equal(g.byline, true);
+  assert.equal(g.reviewed, "2026-12-03");
+});

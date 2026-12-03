@@ -45,6 +45,17 @@ export const site = {
 } as const;
 
 /**
+ * The byline the owner allows on guides and blog posts (ticked per post on
+ * /admin). Never next to vetting, checks or recommendations, and never a
+ * reviewer: all checks are the business's, not a person's.
+ */
+export const articleAuthor = { name: "Robert", jobTitle: "Founder", byline: `Robert, founder of ${site.name}` };
+
+/** Shown on guides and service pages, which give general information. */
+export const generalInfoDisclaimer =
+  "This is general information, not professional or legal advice. Rules change and can depend on your home and where you live, so check with your council, the relevant scheme or GOV.UK before you rely on it.";
+
+/**
  * One line on the home and About pages so search and AI engines don't
  * confuse us with similarly named businesses. Review the wording on a rename.
  */

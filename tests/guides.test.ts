@@ -2,9 +2,7 @@ import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { marked } from "marked";
 import { importOriginals, nextOrder, originalToPost, publishedFeed, validatePost, type Original } from "@/lib/blog";
-import { renderPostMarkdown } from "@/lib/markdown";
 import { getArticles } from "@/lib/content";
 import { originals } from "@/lib/postAdmin";
 import { recordStore } from "@/lib/records";
@@ -20,22 +18,6 @@ const opts = (extra: Partial<Parameters<typeof validatePost>[1]> = {}) => ({ exi
 const guidesFile = path.join(process.cwd(), "content", "guides-db.json");
 after(() => fs.rmSync(guidesFile, { force: true }));
 
-test("every original blog post and guide is bundled for copying", () => {
-  const files = (dir: string) => fs.readdirSync(path.join("content", dir)).filter((f) => f.endsWith(".md") && !f.startsWith("_")).length;
-  assert.equal(originals.guides.length, files("guides"));
-  assert.equal(originals.blog.length, files("blog"));
-  for (const o of [...originals.blog, ...originals.guides]) {
-    assert.ok(o.title && o.description && /^\d{4}-\d{2}-\d{2}$/.test(o.date), o.slug);
-    assert.ok(!/\{\{\w+\}\}/.test(o.title + o.description + o.body), `${o.slug}: placeholders are filled`);
-  }
-});
-
-test("copied originals look exactly the same on the site", () => {
-  for (const o of [...originals.blog, ...originals.guides]) {
-    assert.equal(renderPostMarkdown(o.body.trim()), marked.parse(o.body.trim(), { async: false }), o.slug);
-  }
-});
-
 test("a copied original keeps its dates, order and service, and is published", () => {
   const o: Original = { slug: "heat-pump-basics", title: "Heat pump basics", description: "How they work.", date: "2026-10-08", updated: "2026-10-20", service: "heat-pumps", order: 6, body };
   const p = originalToPost(o, "guides", "owner", now);
@@ -48,10 +30,16 @@ test("a copied original keeps its dates, order and service, and is published", (
   assert.equal(originalToPost({ ...o, updated: null }, "blog", "owner", now).order, undefined, "blog posts have no order");
 });
 
+const fixture: Original = { slug: "heat-pump-basics", title: "Heat pump basics", description: "How they work.", date: "2026-10-08", updated: null, service: "heat-pumps", order: 6, body };
+const fixtures = { blog: [{ ...fixture, slug: "why-we-started" }], guides: [fixture, { ...fixture, slug: "choosing-new-windows", order: 1 }] };
+
+test("the original Markdown guides and posts have all been copied to /admin and removed", () => {
+  assert.deepEqual(originals, { blog: [], guides: [] });
+});
+
 test("copying is safe to run twice", async () => {
-  const first = await importOriginals(originals, "owner", now);
-  assert.deepEqual(first, { blog: originals.blog.length, guides: originals.guides.length });
-  assert.deepEqual(await importOriginals(originals, "owner", now), { blog: 0, guides: 0 });
+  assert.deepEqual(await importOriginals(fixtures, "owner", now), { blog: 1, guides: 2 });
+  assert.deepEqual(await importOriginals(fixtures, "owner", now), { blog: 0, guides: 0 });
 });
 
 test("new guides go to the end, and messages say guide", () => {
@@ -66,17 +54,14 @@ test("new guides go to the end, and messages say guide", () => {
   assert.equal((validatePost(input(), { ...opts(), kind: "blog" }) as { post: BlogPost }).post.order, undefined);
 });
 
-test("a copied guide replaces its file, even while it's a draft", async () => {
-  await importOriginals(originals, "owner", now);
+test("an unpublished guide leaves the site", async () => {
+  await importOriginals(fixtures, "owner", now);
   const draft = { ...(await recordStore.getBlogPost("heat-pump-basics", "guides"))!, status: "draft" as const };
   await recordStore.saveBlogPost(draft, "guides");
   const feed = await publishedFeed("guides", now);
   assert.ok(feed.replaces.includes("heat-pump-basics"));
-  assert.ok(!feed.posts.some((p) => p.slug === "heat-pump-basics"));
   fs.writeFileSync(guidesFile, JSON.stringify(feed));
-  const guides = getArticles("guides", now);
-  assert.ok(!guides.some((g) => g.slug === "heat-pump-basics"), "the unpublished copy hides the file version");
-  assert.equal(guides.length, originals.guides.length - 1);
+  assert.deepEqual(getArticles("guides", now).map((g) => g.slug), ["choosing-new-windows"]);
 });
 
 test("guides written on /admin follow their order", () => {

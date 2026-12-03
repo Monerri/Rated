@@ -110,9 +110,7 @@ function isPublished(a: Article, now: Date): boolean {
 /** Published articles in a collection. Guides by `order`, blog posts newest first. */
 export function getArticles(collection: Collection, now = new Date()): Article[] {
   const dir = path.join(ROOT, collection);
-  if (!fs.existsSync(dir)) return [];
-  const files = fs
-    .readdirSync(dir)
+  const files = (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
     .filter((f) => f.endsWith(".md") && !f.startsWith("_"))
     .map((f) => readArticle(collection, f));
   // Once a file has been copied to /admin, the copy replaces it (even while it's a draft).

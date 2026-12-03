@@ -13,9 +13,9 @@ Publishing starts a site update, and the change is live in about 5 minutes. (Thi
 
 Guides are listed on the Guides page under their related service (guides without one are under "Staying safe"), in the order shown on /admin. Use **Move up** and **Move down**, then **Save the new order**. The first three guides also appear on the home page.
 
-## The original Markdown files
+## Where they're stored
 
-The first guides and blog posts were Markdown files in `content/guides/` and `content/blog/`. The owner copies them into /admin once, with **Copy them in to edit here** on either tab; after that the /admin copy replaces the file (even while it's a draft), and the files can be removed. A Markdown file added later is still published until it's copied in.
+Guides and posts live in the database behind /admin (the original Markdown files were copied in and removed in December 2026; they're still in the git history). Each deploy fetches the published ones from the live site and builds them into pages. If that fetch fails, the deploy stops rather than publishing a site without them.
 
 ## Search engines
 

@@ -4,6 +4,7 @@ import { site } from "@/config/site";
 import { photos } from "@/config/photos";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { SiteFooter } from "@/components/layout/SiteFooter";
+import { jsonLdString, siteJsonLd } from "@/lib/schema";
 import "./globals.css";
 
 // Fonts are stored in the repository (src/fonts, SIL Open Font License) so
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-GB" className={`${fraunces.variable} ${dmSans.variable} ${plexMono.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(siteJsonLd()) }} />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2"

@@ -2,8 +2,7 @@
 // the live site, and their images, so they're built into static pages.
 //   SITE_URL=https://vettednorth.com node scripts/fetch-blog-posts.mjs
 // Writes content/blog-db.json, content/guides-db.json and public/blog-images/. Fails the build if the
-// site can't be reached, so a deploy never drops posts by accident. A 404
-// (the site doesn't have the endpoint yet, on the first deploy) means none.
+// site can't be reached, so a deploy never drops posts by accident.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -22,11 +21,7 @@ let total = 0;
 for (const kind of ["blog", "guides"]) {
   const out = path.join(root, "content", `${kind}-db.json`);
   const res = await fetch(`${site}/api/${kind}/published`, { headers: { accept: "application/json" } });
-  if (res.status === 404) {
-    console.warn(`No ${kind} endpoint on the live site yet: building without ${kind} from /admin.`);
-    fs.writeFileSync(out, JSON.stringify({ posts: [], replaces: [] }));
-    continue;
-  }
+  // Guides and posts only exist on /admin now, so any failure stops the deploy rather than emptying the site.
   if (!res.ok) {
     console.error(`Couldn't fetch ${kind}: ${res.status}. Stopping, so the deploy doesn't drop published posts.`);
     process.exit(1);

@@ -96,5 +96,4 @@ test("posts from /admin join the blog, with or without an image", () => {
   assert.equal(a.image?.src, `/blog-images/${"d".repeat(32)}.jpg`);
   assert.equal(a.image?.alt, "A wet window");
   assert.equal(b.image, null);
-  assert.ok(blog.some((p) => p.slug === "condensation-on-windows"), "the Markdown posts are still there");
 });

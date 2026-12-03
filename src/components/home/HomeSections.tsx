@@ -1,4 +1,4 @@
-import { site } from "@/config/site";
+import { disambiguation, site } from "@/config/site";
 import Link from "next/link";
 import { Section } from "@/components/ui/Section";
 import { ButtonLink } from "@/components/ui/Button";
@@ -269,6 +269,7 @@ export function FinalCta() {
         <ButtonLink href="/find-a-specialist">
           Find a specialist <ArrowIcon />
         </ButtonLink>
+        <p className="max-w-xl pt-4 text-sm text-muted">{disambiguation}</p>
       </div>
     </section>
   );

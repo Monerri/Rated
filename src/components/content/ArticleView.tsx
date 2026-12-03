@@ -3,6 +3,7 @@ import type { Article } from "@/lib/content";
 import { formatDate } from "@/lib/content";
 import { getCatalogueService } from "@/lib/catalogue";
 import { site } from "@/config/site";
+import { jsonLdString, organizationRef } from "@/lib/schema";
 import { ButtonLink } from "@/components/ui/Button";
 import { ArrowIcon, Icon } from "@/components/ui/Icon";
 
@@ -19,15 +20,15 @@ export async function ArticleView({ article, related }: { article: Article; rela
     description: article.description,
     datePublished: article.date,
     dateModified: article.updated ?? article.date,
-    author: { "@type": "Organization", name: site.name },
-    publisher: { "@type": "Organization", name: site.name, url: site.url },
+    author: organizationRef,
+    publisher: organizationRef,
     mainEntityOfPage: url,
     ...(article.image ? { image: `${site.url}${article.image.src}` } : {}),
   };
 
   return (
     <article className="mx-auto grid max-w-3xl gap-8 px-4 py-10 sm:px-6 md:py-14">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <header className="grid gap-4">
         <nav aria-label="Breadcrumb" className="text-sm text-muted">
           <Link href={section.href} className="text-blue">

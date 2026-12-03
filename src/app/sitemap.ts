@@ -3,6 +3,7 @@ import { site } from "@/config/site";
 import { getArticles, getLegalDocument } from "@/lib/content";
 import { regions } from "@/config/regions";
 import { getCatalogue } from "@/lib/catalogue";
+import { servicePages as serviceContent } from "@/content/servicePages";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const u = (path: string) => `${site.url}${path}`;
@@ -29,7 +30,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const catalogue = await getCatalogue();
   const servicePages = catalogue.map((s) =>
-    s.status === "live" ? { url: u(`/find-a-specialist/${s.slug}`) } : { url: u(`/register-interest/${s.slug}`) },
+    s.status === "live"
+      ? { url: u(`/find-a-specialist/${s.slug}`), ...(serviceContent[s.slug] ? { lastModified: serviceContent[s.slug].reviewed } : {}) }
+      : { url: u(`/register-interest/${s.slug}`) },
   );
 
   return [

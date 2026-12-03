@@ -46,3 +46,37 @@ export function siteJsonLd() {
 export function jsonLdString(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
+
+/** A service page: the introduction service for this kind of work, its questions, and where it sits in the site. */
+export function servicePageJsonLd(opts: { slug: string; name: string; description: string; faqs: { q: string; a: string }[] }) {
+  const url = `${site.url}/find-a-specialist/${opts.slug}`;
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Service",
+        "@id": `${url}#service`,
+        name: `Introductions to ${opts.name.toLowerCase()} specialists`,
+        serviceType: opts.name,
+        description: opts.description,
+        url,
+        provider: { "@id": organizationId },
+        areaServed: { "@type": "AdministrativeArea", name: primaryRegion.name },
+        offers: { "@type": "Offer", price: "0", priceCurrency: "GBP", description: "Free for homeowners. Specialists pay a fee for introductions." },
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${url}#faq`,
+        mainEntity: opts.faqs.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: site.url },
+          { "@type": "ListItem", position: 2, name: "Find a specialist", item: `${site.url}/find-a-specialist` },
+          { "@type": "ListItem", position: 3, name: opts.name, item: url },
+        ],
+      },
+    ],
+  };
+}

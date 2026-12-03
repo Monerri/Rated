@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Article } from "@/lib/content";
 import { formatDate } from "@/lib/content";
 import { getCatalogueService } from "@/lib/catalogue";
-import { site } from "@/config/site";
+import { articleAuthor, generalInfoDisclaimer, site } from "@/config/site";
 import { jsonLdString, organizationRef } from "@/lib/schema";
 import { ButtonLink } from "@/components/ui/Button";
 import { ArrowIcon, Icon } from "@/components/ui/Icon";
@@ -19,8 +19,9 @@ export async function ArticleView({ article, related }: { article: Article; rela
     headline: article.title,
     description: article.description,
     datePublished: article.date,
-    dateModified: article.updated ?? article.date,
-    author: organizationRef,
+    dateModified: [article.date, article.updated, article.reviewed].filter((d): d is string => !!d).sort().at(-1),
+    // A named author only where the owner has ticked the byline. Never a reviewer: checks belong to the business.
+    author: article.byline ? { "@type": "Person", name: articleAuthor.name, jobTitle: articleAuthor.jobTitle, worksFor: organizationRef } : organizationRef,
     publisher: organizationRef,
     mainEntityOfPage: url,
     ...(article.image ? { image: `${site.url}${article.image.src}` } : {}),
@@ -38,10 +39,12 @@ export async function ArticleView({ article, related }: { article: Article; rela
         </nav>
         <h1 className="text-[34px] font-extrabold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">{article.title}</h1>
         <p className="text-xl text-muted">{article.description}</p>
+        {article.byline && <p className="text-[15px]">By {articleAuthor.byline}</p>}
         <p className="font-mono text-[13px] text-muted">
           {article.collection === "blog" ? `${formatDate(article.date)} · ` : ""}
           {article.readingMinutes} min read
           {article.updated ? ` · Updated ${formatDate(article.updated)}` : ""}
+          {article.reviewed ? ` · Last reviewed ${formatDate(article.reviewed)}` : ""}
         </p>
       </header>
 
@@ -60,6 +63,7 @@ export async function ArticleView({ article, related }: { article: Article; rela
       )}
 
       <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: article.html }} />
+      {article.collection === "guides" && <p className="text-sm text-muted">{generalInfoDisclaimer}</p>}
 
       {service && (
         <aside className="grid gap-3 rounded-[var(--radius-panel)] border border-line bg-surface p-5 sm:grid-cols-[48px_1fr] sm:items-start sm:p-6">

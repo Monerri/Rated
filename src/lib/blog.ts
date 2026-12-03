@@ -36,6 +36,8 @@ export type PostInput = {
   status?: unknown;
   date?: unknown;
   order?: unknown;
+  byline?: unknown;
+  reviewedOn?: unknown;
 };
 
 /** Words for messages, by section. */
@@ -67,6 +69,7 @@ export function validatePost(
   const serviceSlug = typeof input.service === "string" && getService(input.service) ? input.service : null;
   const seoTitle = line(input.seoTitle, limits.seoTitle) || null;
   const seoDescription = line(input.seoDescription, limits.seoDescription) || null;
+  const reviewedOn = typeof input.reviewedOn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input.reviewedOn) ? input.reviewedOn : null;
 
   let image: BlogPost["image"] = null;
   if (input.image && typeof input.image === "object") {
@@ -101,6 +104,8 @@ export function validatePost(
       seoDescription,
       status,
       date,
+      byline: input.byline === true,
+      reviewedOn,
       firstPublishedAt: opts.existing?.firstPublishedAt ?? (status === "published" ? stamp : null),
       createdAt: opts.existing?.createdAt ?? stamp,
       createdBy: opts.existing?.createdBy ?? opts.role,

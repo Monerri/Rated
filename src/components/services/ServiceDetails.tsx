@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { site } from "@/config/site";
+import { generalInfoDisclaimer, site } from "@/config/site";
 import { primaryRegion } from "@/config/regions";
 import { serviceSchemes } from "@/config/schemes";
 import { sharedFaqs, type ServicePageContent } from "@/content/servicePages";
@@ -93,6 +93,7 @@ export function ServiceDetails({
           </section>
         )}
 
+        <p className="text-sm text-muted">{generalInfoDisclaimer}</p>
         <p className="font-mono text-[13px] text-muted">Last reviewed {ordinalDate(`${content.reviewed}T12:00:00Z`, true)}</p>
       </div>
     </div>

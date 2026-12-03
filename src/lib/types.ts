@@ -525,6 +525,10 @@ export interface BlogPost {
   updatedBy: AdminRole;
   /** Guides only: position on the Guides page and home page (lower first). */
   order?: number;
+  /** Show the owner's byline (config/site.ts articleAuthor). */
+  byline?: boolean;
+  /** YYYY-MM-DD the content was last checked, shown as "Last reviewed". */
+  reviewedOn?: string | null;
   /** Set when the post was copied from an original Markdown file in content/, which it then replaces. */
   importedAt?: string | null;
 }

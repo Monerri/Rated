@@ -36,6 +36,10 @@ export interface Article {
   html: string;
   /** Main image, if any (blog posts written on /admin). */
   image: { src: string; alt: string; width: number; height: number } | null;
+  /** Show the owner's byline (posts written on /admin only). */
+  byline: boolean;
+  /** ISO date the content was last checked, if set. */
+  reviewed: string | null;
   /** Search engine overrides, if any. */
   seoTitle: string | null;
   seoDescription: string | null;
@@ -73,6 +77,8 @@ function readArticle(collection: Collection, file: string): Article {
     order: typeof data.order === "number" ? data.order : 100,
     html: marked.parse(content, { async: false }),
     image: null,
+    byline: false,
+    reviewed: null,
     seoTitle: null,
     seoDescription: null,
   };
@@ -97,6 +103,8 @@ function adminPosts(collection: "blog" | "guides"): { articles: Article[]; repla
     order: p.order ?? 100,
     html: renderPostMarkdown(p.body),
     image: p.image ? { src: `/blog-images/${p.image.id}.${p.image.ext}`, alt: p.image.alt, width: p.image.width, height: p.image.height } : null,
+    byline: p.byline === true,
+    reviewed: p.reviewedOn ?? null,
     seoTitle: p.seoTitle,
     seoDescription: p.seoDescription,
   }));

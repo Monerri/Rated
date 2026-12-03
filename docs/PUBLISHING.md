@@ -7,7 +7,8 @@ Guides and blog posts are written and edited on /admin, in the **Guides** and **
 1. Sign in at /admin and open the **Guides** or **Blog** tab.
 2. Click **Write a new guide** (or post), or **Edit** on an existing one. Add a title, a short summary and the text, using the buttons for headings, bold, lists, links and images. Check it in **Preview**: it looks exactly as it will on the site.
 3. A main image is optional. If you add one, describe it in a few words. Without one, it's shown as text only.
-4. Click **Publish** (or **Save changes**), or pick a later date to schedule it.
+4. Tick **Show the byline** to show "By Robert, founder of Vetted North" (ticked for new posts), and set **Last reviewed** to the date you last checked the facts.
+5. Click **Publish** (or **Save changes**), or pick a later date to schedule it.
 
 Publishing starts a site update, and the change is live in about 5 minutes. (This needs the `GITHUB_DEPLOY_TOKEN` secret in Cloudflare. Without it, changes appear at the nightly update just after midnight.) Scheduled items appear on their date with the nightly update. You can edit, unpublish or delete at any time. The web address is fixed once it's been published.
 

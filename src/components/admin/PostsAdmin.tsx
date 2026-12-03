@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { services } from "@/config/services";
-import { site } from "@/config/site";
+import { articleAuthor, site } from "@/config/site";
 import { buttonClass } from "@/components/ui/Button";
 import { FormError } from "@/components/ui/Form";
 import { limits, slugify } from "@/lib/blog-shared";
@@ -264,6 +264,8 @@ function PostEditor({
   const [seoTitle, setSeoTitle] = useState(post?.seoTitle ?? "");
   const [seoDescription, setSeoDescription] = useState(post?.seoDescription ?? "");
   const [date, setDate] = useState(post?.date ?? today());
+  const [byline, setByline] = useState(post ? post.byline === true : true);
+  const [reviewedOn, setReviewedOn] = useState(post?.reviewedOn ?? "");
   const [view, setView] = useState<"write" | "preview">("write");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -319,7 +321,7 @@ function PostEditor({
     setBusy(true);
     setError(null);
     setErrors({});
-    const payload = { title, slug: shownSlug, summary, body, image, service: service || null, seoTitle, seoDescription, status, date };
+    const payload = { title, slug: shownSlug, summary, body, image, service: service || null, seoTitle, seoDescription, status, date, byline, reviewedOn: reviewedOn || null };
     const res = await fetch(post ? `/api/admin/${kind}/${post.slug}` : `/api/admin/${kind}`, {
       method: post ? "PUT" : "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -551,6 +553,29 @@ function PostEditor({
           {counter((seoDescription || summary).length, 155)}
         </label>
       </details>
+
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px]">
+        <input type="checkbox" checked={byline} onChange={(e) => setByline(e.target.checked)} className="size-5 accent-[var(--color-blue)]" />
+        <span>
+          Show the byline &ldquo;By {articleAuthor.byline}&rdquo;
+        </span>
+      </label>
+
+      <label className="grid gap-1.5">
+        <span className="text-[15px] font-semibold">Last reviewed (optional)</span>
+        <span className="-mt-1 text-sm text-muted">The date you last checked the facts are still right. Shown on the page.</span>
+        <span className="flex flex-wrap items-center gap-3">
+          <input type="date" className={`${field} min-h-11 max-w-[14rem]`} value={reviewedOn} onChange={(e) => setReviewedOn(e.target.value)} />
+          <button type="button" className={buttonClass("secondary", "sm")} onClick={() => setReviewedOn(today())}>
+            Today
+          </button>
+          {reviewedOn && (
+            <button type="button" className={buttonClass("secondary", "sm")} onClick={() => setReviewedOn("")}>
+              Clear
+            </button>
+          )}
+        </span>
+      </label>
 
       <label className="grid gap-1.5">
         <span className="text-[15px] font-semibold">Publish date</span>

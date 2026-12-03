@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { photos } from "@/config/photos";
 import { Photo } from "@/components/ui/Photo";
-import { site } from "@/config/site";
+import { disambiguation, site } from "@/config/site";
 import { primaryRegion } from "@/config/regions";
 import { Eyebrow } from "@/components/ui/Section";
 import { ButtonLink } from "@/components/ui/Button";
@@ -44,6 +44,7 @@ export default function AboutPage() {
           Tell us what you&apos;re looking to improve. We&apos;ll help you find the right solution and a trusted local
           specialist.
         </p>
+        <p className="text-[15px] text-muted">{disambiguation}</p>
       </header>
 
       <Photo photo={photos.about} priority />

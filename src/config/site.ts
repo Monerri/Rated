@@ -26,6 +26,11 @@ export const site = {
    */
   specialistResponseTime: "within three days",
   /**
+   * Official profiles elsewhere, listed in the structured data ("sameAs") so
+   * engines can tell they're us. Add each one once it exists.
+   */
+  profiles: ["https://www.facebook.com/profile.php?id=61597121030582"] as string[],
+  /**
    * The company behind the trading name. Shown in the footer, on the About
    * page and in the legal pages, as UK company law requires on websites.
    */
@@ -38,6 +43,12 @@ export const site = {
     icoNumber: "ZC298126",
   },
 } as const;
+
+/**
+ * One line on the home and About pages so search and AI engines don't
+ * confuse us with similarly named businesses. Review the wording on a rename.
+ */
+export const disambiguation = `${site.name} is an independent home improvement referral service for North East England. We're not connected to any other business with \u201cVetted\u201d in its name.`;
 
 /**
  * Placeholders that Markdown content (guides, blog posts, legal pages) can

@@ -7,6 +7,8 @@ The trading name, web address, email addresses and company details are kept in o
 1. In `src/config/site.ts`, change `name` (and `tagline` or `description` if they mention it).
 2. Replace the wordmark if there is one. The logo mark itself (`src/components/ui/Logo.tsx`, `src/app/icon.svg`, `src/app/apple-icon.png`, `docs/brand/`) has no words in it, so it can stay.
 3. Search the repository for the old name to catch anything new: `grep -rn "Old Name" src content`.
+4. Rewrite `disambiguation` in the same file (it mentions the word "Vetted"), and update `profiles` with the new social profile addresses.
+5. Guides and blog posts are written on /admin and contain the name as plain text: edit each one there.
 
 ## A new domain
 
